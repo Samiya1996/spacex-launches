@@ -9,6 +9,7 @@
   --accent: #5e6ad2;
   --accent-text: #ffffff;
   --accent-soft: #eceefc;
+  --accent-link: #4a55bd; /* AA (>= 5:1) for small link text on the page background */
   --good: #137a4b;
   --good-bg: #e3f5ec;
   --bad: #b42318;
@@ -30,6 +31,7 @@
     --accent: #8790f0;
     --accent-text: #0b0c0f;
     --accent-soft: #1e2140;
+    --accent-link: #8790f0;
     --good: #5fd09a;
     --good-bg: #12281f;
     --bad: #ff8a80;
@@ -102,7 +104,7 @@ button, select { font: inherit; color: inherit; }
 .details { color: var(--muted); }
 .details--clamped { display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .muted { color: var(--muted); }
-.link-button { background: none; border: 0; padding: 2px 0; margin-top: 4px; color: var(--accent); font-weight: 500; cursor: pointer; }
+.link-button { background: none; border: 0; padding: 2px 0; margin-top: 4px; color: var(--accent-link); font-weight: 500; cursor: pointer; }
 .link-button:hover { text-decoration: underline; }
 
 .badge { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; background: var(--surface-2); color: var(--muted); }
@@ -115,7 +117,9 @@ button, select { font: inherit; color: inherit; }
 /* Skeleton */
 .skeleton { display: block; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--surface-2), color-mix(in srgb, var(--border) 70%, var(--surface-2)), var(--surface-2)); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
 .skeleton + .skeleton { margin-top: 8px; }
-.skeleton--title { width: 80%; } .skeleton--short { width: 70%; } .skeleton--line { width: 95%; } .skeleton--patch { width: 56px; height: 56px; border-radius: 10px; }
+.row--skeleton .cell { height: 125px; } /* match a loaded row so content does not jump when data lands */
+.mission-wrap .skeleton + .skeleton { margin-top: 0; }
+.skeleton--title { width: 80%; height: 14px; } .skeleton--badge { width: 56px; height: 18px; border-radius: 999px; } .skeleton--link { width: 64px; margin-top: 10px; } .skeleton--short { width: 70%; } .skeleton--line { width: 95%; } .skeleton--patch { width: 56px; height: 56px; border-radius: 10px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 /* Footer, buttons, notices */
@@ -138,7 +142,8 @@ button, select { font: inherit; color: inherit; }
 .notice__title { font-size: 16px; font-weight: 600; }
 .notice__text { color: var(--muted); max-width: 44ch; }
 .notice .button { margin-top: 10px; }
-.banner { margin-bottom: 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 13px; }
+.banner { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 10px 14px; border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 13px; }
+.banner .link-button { margin: 0; white-space: nowrap; }
 
 /* Mobile: rows become cards */
 @media (max-width: 900px) {
@@ -156,6 +161,9 @@ button, select { font: inherit; color: inherit; }
   .cell--rocket { grid-area: rocket; color: var(--muted); }
   .cell--date { grid-area: date; color: var(--muted); }
   .cell--details { grid-area: details; margin-top: 8px; }
+  .link-button { padding: 8px 0; } /* larger touch target */
+  .row--skeleton { min-height: 205px; }
+  .row--skeleton .cell { height: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {

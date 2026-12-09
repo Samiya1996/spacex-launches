@@ -17,3 +17,9 @@ export function formatLaunchDate(iso, precision) {
   else label = dateFmt.format(d).replace(',', '');
   return { label, title: `${fullFmt.format(d)} UTC`, dateTime: d.toISOString() };
 }
+
+/** "754", "1,000" — one number format everywhere. */
+export const formatCount = (n) => n.toLocaleString('en-US');
+
+/** "1 launch" / "754 launches". */
+export const launchCount = (n) => `${formatCount(n)} ${n === 1 ? 'launch' : 'launches'}`;

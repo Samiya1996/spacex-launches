@@ -1,6 +1,6 @@
 import { fetchLaunchPage, fetchRockets } from '../api/launchApi.js';
 import { cachePut, selectCacheEntry, launchCacheKey, ROCKETS_CACHE_KEY } from './cacheSlice.js';
-import { pageRequested, pageReceived, pageFailed, rocketChanged, refreshConfirmed } from './launchesSlice.js';
+import { pageRequested, pageReceived, pageFailed, rocketChanged, refreshConfirmed, selectLoadedPages } from './launchesSlice.js';
 import { rocketsRequested, rocketsReceived, rocketsFailed } from './rocketsSlice.js';
 
 const serializeError = (e) => ({
@@ -17,8 +17,9 @@ const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  *  2. always     -> hit the network, update the cache, and deliver again only if data changed
  *                   (`onNetwork(data, changed)`)
  *  3. failure    -> with cached data on screen it is non-fatal, otherwise surfaced as an error
+ *
+ * `inflight` maps cache key -> {controller, promise}: repeat callers share one request, stale ones can be aborted.
  */
-/** `inflight` maps cache key -> {controller, promise}: repeat callers share one request, stale ones can be aborted. */
 async function cacheThenNetwork({ dispatch, getState, inflight, key, load, onCached, onNetwork, onRequest, onError }) {
   if (inflight.has(key)) return inflight.get(key).promise;
   const cached = selectCacheEntry(getState(), key);
@@ -76,16 +77,13 @@ export const selectRocket = (rocketId) => (dispatch, _getState, { inflight }) =>
 };
 
 /** Loads the next unloaded page; no-op while a request for it is already running. */
-export const loadNextPage = () => (dispatch, getState) => {
-  const { pages } = getState().launches;
-  const next = Object.keys(pages).reduce((max, p) => Math.max(max, Number(p)), 0) + 1;
-  return dispatch(loadPage(next));
-};
+export const loadNextPage = () => (dispatch, getState) =>
+  dispatch(loadPage(selectLoadedPages(getState()) + 1));
 
-/** Retries whichever page last failed. */
+/** Retries whichever page last failed (a hard error, or a refresh behind saved results). */
 export const retryFailed = () => (dispatch, getState) => {
-  const { error } = getState().launches;
-  return dispatch(loadPage(error?.page ?? 1));
+  const { error, stale } = getState().launches;
+  return dispatch(loadPage(error?.page ?? stale?.page ?? 1));
 };
 
 export const loadRockets = () => (dispatch, getState, { inflight }) =>

@@ -76,7 +76,7 @@ describe('request errors', () => {
     failWith(new Response('<html>', { status: 200 }));
     await expect(fetchRockets()).rejects.toMatchObject({ kind: 'data' });
   });
-  it('lists unique rocket options sorted by name', async () => {
+  it('lists rocket options sorted by name', async () => {
     installFetch();
     const rockets = await fetchRockets();
     expect(rockets.map((r) => r.name)).toEqual([...rockets.map((r) => r.name)].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })));

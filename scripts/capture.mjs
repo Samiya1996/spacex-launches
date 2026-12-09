@@ -33,12 +33,21 @@ const LAUNCHES = /launches\/\?/;
 const select = (page, id) => page.selectOption('#rocket-filter', id);
 
 // Each state sets up routes and may return an `after(page)` step that drives the UI before the screenshot.
+const rocketsDown = (page) => page.route(/launcher_configurations/, (r) => r.fulfill({ status: 500, headers: { 'access-control-allow-origin': '*' }, body: '{}' }));
 const states = {
   loading: (page) => page.route(LAUNCHES, () => {}), // never resolves -> skeleton
   empty: (page) => page.route(LAUNCHES, (r) => json(r, { count: 0, results: [] })),
   error: (page) => page.route(LAUNCHES, (r) => json(r, { detail: 'Request was throttled. Expected available in 737 seconds.' }, 429)),
   populated: (page) => page.route(LAUNCHES, (r) => json(r, { count: 754, results: pageOf(r) })),
   'long-content': (page) => page.route(LAUNCHES, (r) => json(r, { count: 9, results: [0, 1, 2].map(longLaunch) })),
+  'single-launch': async (page) => {
+    await page.route(LAUNCHES, (r) => json(r, rocketOf(r) ? { count: 1, results: recorded.results.slice(0, 1) } : { count: 754, results: pageOf(r) }));
+    return async (p) => { await select(p, '161'); await p.waitForSelector('.footer__text'); };
+  },
+  'rockets-error': async (page) => {
+    await page.route(LAUNCHES, (r) => json(r, { count: 754, results: pageOf(r) }));
+    await rocketsDown(page); // registered last, so it wins over the generic rockets route below
+  },
   'end-of-list': (page) => page.route(LAUNCHES, (r) => json(r, { count: 3, results: pageOf(r) })),
   'loading-more': async (page) => {
     await page.route(LAUNCHES, (r) => (new URL(r.request().url()).searchParams.get('offset') === '0' ? json(r, { count: 754, results: pageOf(r) }) : undefined));
@@ -59,7 +68,7 @@ const states = {
       await p.waitForSelector('tbody tr:not([aria-hidden])');
       down = true; // from now on every refresh fails
       await select(p, 'all'); // cached rows return instantly, the refresh fails -> banner
-      await p.getByText('Showing saved results').waitFor();
+      await p.locator('.banner').waitFor();
     };
   },
 };
@@ -79,7 +88,7 @@ try {
     const page = await ctx.newPage();
     const tag = `${state}/${w}/${theme}`;
     let after;
-    const expected = ['error', 'stale-banner'].includes(state); // these states inject failures on purpose
+    const expected = ['error', 'stale-banner', 'rockets-error'].includes(state); // these states inject failures on purpose
     page.on('console', (m) => m.type() === 'error' && !expected && log.push(`[console.error] ${tag}: ${m.text()}`));
     page.on('pageerror', (e) => log.push(`[pageerror] ${tag}: ${e.message}`));
     page.on('requestfailed', (r) => log.push(`[requestfailed] ${tag}: ${r.url()} ${r.failure()?.errorText}`));

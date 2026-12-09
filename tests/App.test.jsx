@@ -280,19 +280,58 @@ it('retries automatically when the connection comes back after a network failure
   await findRows(3);
 });
 
-it('keeps cached rows and shows the saved-results banner when a background refresh fails', async () => {
-  const { impl } = installFetch({ byRocket: { 161: [rawLaunch(50)] } });
-  const real = impl.getMockImplementation();
+describe('saved results after a failed background refresh', () => {
+  const setup = async () => {
+    const { impl } = installFetch({ byRocket: { 161: [rawLaunch(50)] } });
+    const real = impl.getMockImplementation();
+    let down = false;
+    impl.mockImplementation((url, o) => (down && url.includes('/launches/') ? Promise.resolve(json({}, 503)) : real(url, o)));
+    renderApp();
+    await findRows(3);
+    const select = screen.getByLabelText('Rocket');
+    await waitFor(() => expect(within(select).getAllByRole('option').length).toBe(14));
+    await userEvent.selectOptions(select, '161');
+    await findRows(1);
+    down = true;
+    await userEvent.selectOptions(select, 'all'); // cached page 1 returns instantly, the refresh fails
+    await findRows(3);
+    return { setDown: (v) => { down = v; } };
+  };
+
+  it('keeps cached rows, shows the banner and announces it in the live region', async () => {
+    await setup();
+    expect(await screen.findAllByText(/Showing saved results/)).toHaveLength(2); // visible banner + polite live region
+  });
+
+  it('offers Retry, which refreshes the rows and clears the banner while keeping focus in the page', async () => {
+    const { setDown } = await setup();
+    setDown(false);
+    await userEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByText(/Showing saved results/)).not.toBeInTheDocument());
+    expect(document.activeElement).not.toBe(document.body);
+  });
+
+  it('retries by itself when the connection returns', async () => {
+    const { setDown } = await setup();
+    await screen.findByRole('button', { name: 'Retry' });
+    setDown(false);
+    act(() => { window.dispatchEvent(new Event('online')); });
+    await waitFor(() => expect(screen.queryByText(/Showing saved results/)).not.toBeInTheDocument());
+  });
+});
+
+it('uses singular copy and one number format for counts', async () => {
+  installFetch({ byRocket: { 161: [rawLaunch(7)], all: Array.from({ length: 1234 }, (_, i) => rawLaunch(i)) } });
   renderApp();
   await findRows(3);
+  expect(screen.getByText('1,234 launches')).toBeInTheDocument();
+  expect(screen.getByRole('status')).toHaveTextContent('3 of 1,234 launches loaded');
   const select = screen.getByLabelText('Rocket');
   await waitFor(() => expect(within(select).getAllByRole('option').length).toBe(14));
   await userEvent.selectOptions(select, '161');
   await findRows(1);
-  impl.mockImplementation((url, o) => (url.includes('/launches/') ? Promise.resolve(json({}, 503)) : real(url, o)));
-  await userEvent.selectOptions(select, 'all'); // cached page 1 returns instantly, refresh fails
-  await findRows(3);
-  expect(await screen.findByText(/Showing saved results/)).toBeInTheDocument();
+  expect(screen.getByText('1 launch')).toBeInTheDocument();
+  expect(await screen.findByText(/reached the end · 1 launch$/)).toBeInTheDocument();
 });
 
 it('falls back to a Load more button when IntersectionObserver is unavailable', async () => {

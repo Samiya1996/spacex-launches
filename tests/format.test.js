@@ -16,3 +16,14 @@ describe('formatLaunchDate', () => {
     expect(formatLaunchDate('not a date').label).toBe('TBD');
   });
 });
+
+import { formatCount, launchCount } from '../src/utils/format.js';
+
+describe('counts', () => {
+  it('formats numbers and pluralises', () => {
+    expect(formatCount(1234)).toBe('1,234');
+    expect(launchCount(1)).toBe('1 launch');
+    expect(launchCount(0)).toBe('0 launches');
+    expect(launchCount(754)).toBe('754 launches');
+  });
+});

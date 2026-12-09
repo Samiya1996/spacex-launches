@@ -6,6 +6,17 @@ import Notice, { errorCopy } from './Notice.jsx';
 import { ALL_ROCKETS } from '../config.js';
 import { selectLaunches } from '../store/launchesSlice.js';
 import { selectRocket, retryFailed } from '../store/thunks.js';
+import { formatCount } from '../utils/format.js';
+
+const STALE_TEXT = "Showing saved results. We couldn't refresh them just now.";
+
+/** Text for the always-mounted polite live region (screen readers announce changes to it). */
+function statusText({ loading, more, stale, shown, total }) {
+  if (loading) return 'Loading launches…';
+  if (stale) return STALE_TEXT;
+  if (more === 'loading') return 'Loading more launches…';
+  return `${formatCount(shown)} of ${formatCount(total)} launches loaded`;
+}
 
 export default function LaunchesView() {
   const dispatch = useDispatch();
@@ -14,13 +25,25 @@ export default function LaunchesView() {
   const launches = useSelector(selectLaunches);
   const resultsRef = useRef(null);
 
+  // The buttons below unmount (or the banner disappears) once activated, so keyboard focus is
+  // handed to this stable region instead of falling back to <body>.
+  const focusResults = () => resultsRef.current?.focus({ preventScroll: true });
+  const retry = () => {
+    dispatch(retryFailed());
+    focusResults();
+  };
+  const clearFilter = () => {
+    dispatch(selectRocket(ALL_ROCKETS));
+    focusResults();
+  };
+
   const loading = initial === 'loading';
   let body;
 
   if (initial === 'error') {
     const { title, text } = errorCopy(error);
     body = (
-      <Notice tone="error" title={title} action={<button type="button" className="button button--primary" onClick={() => { dispatch(retryFailed()); resultsRef.current?.focus({ preventScroll: true }); /* the button unmounts: keep focus */ }}>Try again</button>}>
+      <Notice tone="error" title={title} action={<button type="button" className="button button--primary" onClick={retry}>Try again</button>}>
         {text}
       </Notice>
     );
@@ -29,19 +52,25 @@ export default function LaunchesView() {
     body = (
       <Notice
         title={filtered ? `No launches found for ${rocket?.name ?? 'this rocket'}` : 'No launches to show right now'}
-        action={filtered && <button type="button" className="button" onClick={() => { dispatch(selectRocket(ALL_ROCKETS)); resultsRef.current?.focus({ preventScroll: true }); }}>Clear filter</button>}
+        action={filtered && <button type="button" className="button" onClick={clearFilter}>Clear filter</button>}
       >
         {filtered ? 'Try another rocket.' : 'Check back later.'}
       </Notice>
     );
   } else {
-    const caption = loading ? 'Loading launches' : `SpaceX launches, ${launches.length} of ${total} shown`;
-    const status = loading ? '' : more === 'loading' ? 'Loading more launches…' : `${launches.length} of ${total} launches loaded`;
+    const caption = loading ? 'Loading launches' : `SpaceX launches, ${formatCount(launches.length)} of ${formatCount(total)} shown`;
     body = (
       <>
-        {stale && <p className="banner" role="status">Showing saved results. We couldn&apos;t refresh them just now.</p>}
+        {stale && (
+          <div className="banner">
+            <span>{STALE_TEXT}</span>
+            <button type="button" className="link-button" onClick={retry}>Retry</button>
+          </div>
+        )}
         <LaunchTable launches={launches} loading={loading} caption={caption} />
-        <p className="sr-only" role="status" aria-live="polite">{status}</p>
+        <p className="sr-only" role="status" aria-live="polite">
+          {statusText({ loading, more, stale, shown: launches.length, total })}
+        </p>
         {!loading && <LoadMore />}
       </>
     );

@@ -63,7 +63,7 @@ describe('cache-then-network', () => {
     impl.mockResolvedValueOnce(json({}, 503));
     await store.dispatch(selectRocket('all'));
     const s = store.getState().launches;
-    expect(s.stale).toBe(true);
+    expect(s.stale).toEqual({ page: 1 });
     expect(s.initial).toBe('ready');
     expect(selectLaunches(store.getState())).toHaveLength(3);
   });
@@ -74,7 +74,7 @@ describe('cache-then-network', () => {
     await store.dispatch(selectRocket('all'));
     impl.mockResolvedValueOnce(json({}, 503));
     await store.dispatch(selectRocket('all'));
-    expect(store.getState().launches.stale).toBe(true);
+    expect(store.getState().launches.stale).toEqual({ page: 1 });
     await store.dispatch(selectRocket('all'));
     expect(store.getState().launches.stale).toBe(false);
   });

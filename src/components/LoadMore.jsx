@@ -5,6 +5,7 @@ import { loadNextPage, retryFailed } from '../store/thunks.js';
 import { selectHasMore, selectLoadedPages, selectLaunches } from '../store/launchesSlice.js';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll.js';
 import { errorCopy } from './Notice.jsx';
+import { launchCount } from '../utils/format.js';
 
 const Spinner = () => <span className="spinner" aria-hidden="true" />;
 
@@ -34,6 +35,11 @@ export default function LoadMore() {
   });
 
   const focusFooter = () => footerRef.current?.focus({ preventScroll: true });
+  // The "Try again" button is replaced by the loading state: keep keyboard focus in the footer.
+  const retry = () => {
+    dispatch(retryFailed());
+    focusFooter();
+  };
 
   // The "Load more" button is replaced by the scroll sentinel after page 10: keep focus in the footer.
   useEffect(() => {
@@ -46,12 +52,12 @@ export default function LoadMore() {
     content = (
       <>
         <span className="footer__text" role="alert"><strong>{title}.</strong> {text}</span>
-        <button type="button" className="button" onClick={() => { dispatch(retryFailed()); focusFooter(); }}>Try again</button>
+        <button type="button" className="button" onClick={retry}>Try again</button>
       </>
     );
   } else if (!hasMore) {
     if (!count) return null;
-    content = <span className="footer__text">You&apos;ve reached the end · {total} launches</span>;
+    content = <span className="footer__text">You&apos;ve reached the end · {launchCount(total)}</span>;
   } else if (useButton || !supported) {
     // aria-disabled (not `disabled`) so the button keeps keyboard focus while loading.
     content = (

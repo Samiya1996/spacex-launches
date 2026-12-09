@@ -4,6 +4,7 @@ import RocketFilter from './components/RocketFilter.jsx';
 import LaunchesView from './components/LaunchesView.jsx';
 import { ALL_ROCKETS } from './config.js';
 import { loadRockets, selectRocket, retryFailed } from './store/thunks.js';
+import { launchCount } from './utils/format.js';
 
 const readRocketParam = () => new URLSearchParams(window.location.search).get('rocket') || ALL_ROCKETS;
 
@@ -13,6 +14,7 @@ export default function App() {
   const rocketId = useSelector((s) => s.launches.rocketId);
   const total = useSelector((s) => s.launches.total);
   const errorKind = useSelector((s) => s.launches.error?.kind);
+  const isStale = useSelector((s) => Boolean(s.launches.stale));
   // Read the deep link once. `booted` marks that the first selection was made, so the URL is never
   // rewritten (and a ?rocket= value never lost) before it has been applied.
   const [wanted] = useState(readRocketParam);
@@ -48,13 +50,15 @@ export default function App() {
     window.history.replaceState(null, '', url);
   }, [rocketId, booted]);
 
-  // Recover automatically when the connection returns after a network failure.
+  // Recover automatically when the connection returns after a network failure
+  // (or after a failed background refresh left saved results on screen).
+  const needsRetry = errorKind === 'network' || isStale;
   useEffect(() => {
-    if (errorKind !== 'network') return undefined;
+    if (!needsRetry) return undefined;
     const retry = () => dispatch(retryFailed());
     window.addEventListener('online', retry);
     return () => window.removeEventListener('online', retry);
-  }, [errorKind, dispatch]);
+  }, [needsRetry, dispatch]);
 
   return (
     <div className="app">
@@ -70,7 +74,7 @@ export default function App() {
       <main>
         <div className="toolbar">
           <RocketFilter />
-          {total !== null && <p className="count">{total.toLocaleString('en-US')} launches</p>}
+          {total !== null && <p className="count">{launchCount(total)}</p>}
         </div>
         <LaunchesView />
       </main>

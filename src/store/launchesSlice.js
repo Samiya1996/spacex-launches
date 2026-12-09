@@ -8,7 +8,7 @@ const freshList = () => ({
   initial: 'loading', // loading | ready | error  (first page)
   more: 'idle', // idle | loading | error        (subsequent pages)
   error: null,
-  stale: false, // a background refresh failed while cached data is on screen
+  stale: false, // {page} of a failed background refresh while cached data is on screen
 });
 
 const initialState = { rocketId: ALL_ROCKETS, ...freshList() };
@@ -44,7 +44,7 @@ const launchesSlice = createSlice({
     pageFailed(state, { payload: { rocketId, page, error, hadCache } }) {
       if (rocketId !== state.rocketId) return;
       if (hadCache) {
-        state.stale = true; // keep showing cached rows; just tell the user
+        state.stale = { page }; // keep showing cached rows; just tell the user
         return;
       }
       state.error = { ...error, page };
