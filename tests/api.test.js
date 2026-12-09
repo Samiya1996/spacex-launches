@@ -83,3 +83,11 @@ describe('request errors', () => {
     expect(rockets.find((r) => r.id === '161').name).toBe('Falcon Heavy');
   });
 });
+
+describe('malformed list items', () => {
+  it('becomes a data error instead of a TypeError', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ count: 1, results: [null] }), { status: 200 })));
+    await expect(fetchLaunchPage({ rocketId: 'all', page: 1 })).rejects.toMatchObject({ kind: 'data' });
+    vi.unstubAllGlobals();
+  });
+});

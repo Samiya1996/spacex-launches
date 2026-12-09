@@ -4,7 +4,7 @@ import { pageRequested, pageReceived, pageFailed, rocketChanged, refreshConfirme
 import { rocketsRequested, rocketsReceived, rocketsFailed } from './rocketsSlice.js';
 
 const serializeError = (e) => ({
-  kind: e.kind || 'network',
+  kind: e.kind || 'unknown', // only ApiError carries a kind; anything else is a bug, not a connectivity problem
   message: e.message || 'Something went wrong.',
   retryAfter: e.retryAfter,
 });

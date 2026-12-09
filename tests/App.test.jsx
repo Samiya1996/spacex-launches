@@ -274,7 +274,7 @@ it('retries automatically when the connection comes back after a network failure
   let offline = true;
   impl.mockImplementation((url, o) => (offline && url.includes('/launches/') ? Promise.reject(new TypeError('Failed to fetch')) : real(url, o)));
   renderApp();
-  expect(await screen.findByText("You're offline")).toBeInTheDocument();
+  expect(await screen.findByText("Can't reach the launch API")).toBeInTheDocument();
   offline = false;
   act(() => { window.dispatchEvent(new Event('online')); });
   await findRows(3);

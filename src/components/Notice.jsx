@@ -22,6 +22,10 @@ export function errorCopy(error) {
     return { title: 'Rate limit reached', text: `The free launch API allows only a few requests per hour. ${wait}` };
   }
   if (error?.kind === 'timeout') return { title: 'Request timed out', text: error.message };
-  if (error?.kind === 'network') return { title: "You're offline", text: error.message };
+  if (error?.kind === 'network') {
+    // fetch() rejects for DNS/CORS/host-down too, so only claim "offline" when the browser agrees.
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    return { title: offline ? "You're offline" : "Can't reach the launch API", text: error.message };
+  }
   return { title: "Couldn't load launches", text: error?.message || 'Something went wrong.' };
 }

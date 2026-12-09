@@ -96,7 +96,11 @@ export async function fetchLaunchPage({ rocketId, page, signal }) {
   if (!Array.isArray(body?.results) || typeof body.count !== 'number') {
     throw new ApiError('data', 'The launch API returned unexpected data.');
   }
-  return { results: body.results.map(normalizeLaunch), count: body.count };
+  try {
+    return { results: body.results.map(normalizeLaunch), count: body.count };
+  } catch {
+    throw new ApiError('data', 'The launch API returned unexpected data.'); // e.g. a null item in the list
+  }
 }
 
 /** @returns {Promise<{id: string, name: string}[]>} one option per SpaceX rocket configuration */
