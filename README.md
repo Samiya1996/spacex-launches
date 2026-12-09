@@ -16,6 +16,10 @@ npm run build && npm run preview
 - `cache-then-network` cache (see `src/store/thunks.js`): cached pages render immediately and are always revalidated; a failed revalidation keeps the cached rows and shows a notice. The cache is also saved to `sessionStorage`, so a reload in the same tab still shows data, even when the API is rate limited. Requests are de-duplicated and cancelled when the filter changes.
 - Loading, empty, error (including API rate limits and offline) states; light and dark themes follow the system.
 
+## Design notes
+- **Custom cache:** the brief asks to mimic Apollo's `cache-then-network` policy, not to use Apollo, so the cache is a small hand-written Redux layer (`src/store/thunks.js`, `cacheSlice.js`). In a production app I would reach for RTK Query or Apollo instead of maintaining this.
+- **`sessionStorage`, on purpose:** the saved cache is per tab and cleared when the tab closes. That keeps it simple and safe, since every saved page is revalidated against the network anyway, and nothing needs to survive a browser restart or be shared between tabs.
+
 ## API notes (deviations from the supplied URL)
 - `manufacturer__name=SpaceX` is silently ignored by `/launches/` in v2.3.0 (it returns every launch, e.g. Sputnik), so the app queries `lsp__name=SpaceX`.
 - Only launches up to the moment the page loaded are listed, newest first (`net__lte`, `ordering=-net`).

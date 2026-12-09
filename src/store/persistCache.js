@@ -21,7 +21,10 @@ export function clearPersistedCache() {
   }
 }
 
-/** Saves the cache slice after it changes (debounced). Entries are always revalidated, so stale data is harmless. */
+/**
+ * Saves the cache slice after it changes (debounced). `sessionStorage` is deliberate: per tab and gone when the
+ * tab closes. Entries are always revalidated, so stale data is harmless and nothing needs to be durable.
+ */
 export function persistCache(store) {
   let last = store.getState().cache;
   let timer;
