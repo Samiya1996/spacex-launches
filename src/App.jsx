@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useDispatch, useSelector, useStore } from 'react-redux';
 import RocketFilter from './components/RocketFilter.jsx';
 import LaunchesView from './components/LaunchesView.jsx';
@@ -12,39 +12,41 @@ export default function App() {
   const store = useStore();
   const rocketId = useSelector((s) => s.launches.rocketId);
   const total = useSelector((s) => s.launches.total);
-  const { options, status } = useSelector((s) => s.rockets);
   const errorKind = useSelector((s) => s.launches.error?.kind);
+  // Read the deep link once. `booted` marks that the first selection was made, so the URL is never
+  // rewritten (and a ?rocket= value never lost) before it has been applied.
+  const [wanted] = useState(readRocketParam);
+  const [booted, setBooted] = useState(wanted === ALL_ROCKETS);
 
-  // Initial load: restore the filter from the URL, then fetch rockets and the first page.
   useEffect(() => {
-    const wanted = readRocketParam();
     const rocketsReady = dispatch(loadRockets());
     if (wanted === ALL_ROCKETS) {
       dispatch(selectRocket(ALL_ROCKETS));
-      return;
+      return undefined;
     }
     // Validate a ?rocket= value against the real options first, so a stale id costs no launches request.
+    // If the rocket list itself failed we can't validate: trust the URL.
+    let cancelled = false;
     rocketsReady.then(() => {
-      const known = store.getState().rockets.options.some((r) => r.id === wanted);
-      const failed = store.getState().rockets.status === 'error'; // can't validate: trust the URL
-      dispatch(selectRocket(known || failed ? wanted : ALL_ROCKETS));
+      if (cancelled) return;
+      const { options, status } = store.getState().rockets;
+      const usable = status === 'error' || options.some((r) => r.id === wanted);
+      dispatch(selectRocket(usable ? wanted : ALL_ROCKETS));
+      setBooted(true);
     });
-  }, [dispatch, store]);
+    return () => {
+      cancelled = true;
+    };
+  }, [dispatch, store, wanted]);
 
   // Keep the filter shareable in the URL.
   useEffect(() => {
+    if (!booted) return;
     const url = new URL(window.location.href);
     if (rocketId === ALL_ROCKETS) url.searchParams.delete('rocket');
     else url.searchParams.set('rocket', rocketId);
     window.history.replaceState(null, '', url);
-  }, [rocketId]);
-
-  // A stale/invalid ?rocket= value falls back to "all" once the real options are known.
-  useEffect(() => {
-    if (status === 'ready' && rocketId !== ALL_ROCKETS && !options.some((r) => r.id === rocketId)) {
-      dispatch(selectRocket(ALL_ROCKETS));
-    }
-  }, [status, options, rocketId, dispatch]);
+  }, [rocketId, booted]);
 
   // Recover automatically when the connection returns after a network failure.
   useEffect(() => {

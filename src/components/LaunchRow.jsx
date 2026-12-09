@@ -16,7 +16,7 @@ function LaunchRow({ launch }) {
     <tr className="row" role="row">
       <td role="cell" className="cell cell--mission">
         <div className="mission-wrap">
-          <span className="mission" title={launch.mission}>{launch.mission}</span>
+          <span className="mission">{launch.mission}</span>
           {launch.status && (
             <span className={`badge badge--${statusTone(launch.status.abbrev)}`}>{launch.status.abbrev || launch.status.name}</span>
           )}

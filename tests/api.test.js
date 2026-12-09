@@ -27,6 +27,9 @@ describe('launchUrl', () => {
     expect(u.searchParams.get('offset')).toBe('6');
     expect(u.searchParams.has('rocket__configuration__id')).toBe(false);
   });
+  it('uses a full timestamp for the launched-before cutoff', () => {
+    expect(new URL(launchUrl({ page: 1 })).searchParams.get('net__lte')).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  });
   it('adds the rocket configuration filter', () => {
     expect(new URL(launchUrl({ rocketId: '161', page: 1 })).searchParams.get('rocket__configuration__id')).toBe('161');
   });
@@ -34,9 +37,28 @@ describe('launchUrl', () => {
 
 describe('request errors', () => {
   const failWith = (res) => installFetch({ fail: () => res });
-  it('maps 429 to rate-limit', async () => {
+  it('maps 429 to rate-limit and reads the wait time from the response body', async () => {
+    failWith(json({ detail: 'Request was throttled. Expected available in 737 seconds.' }, 429));
+    await expect(fetchLaunchPage({ rocketId: 'all', page: 1 })).rejects.toMatchObject({ kind: 'rate-limit', retryAfter: 737 });
     failWith(json({}, 429));
+    await expect(fetchLaunchPage({ rocketId: 'all', page: 1 })).rejects.toMatchObject({ kind: 'rate-limit', retryAfter: undefined });
+    failWith(new Response('nope', { status: 429 }));
     await expect(fetchLaunchPage({ rocketId: 'all', page: 1 })).rejects.toMatchObject({ kind: 'rate-limit' });
+  });
+  it('times out a request that never answers, but rethrows caller cancellation as AbortError', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal('fetch', vi.fn((_u, { signal }) => new Promise((_r, rej) => signal.addEventListener('abort', () => rej(new DOMException('Aborted', 'AbortError'))))));
+      const timedOut = expect(fetchLaunchPage({ rocketId: 'all', page: 1 })).rejects.toMatchObject({ kind: 'timeout' });
+      await vi.advanceTimersByTimeAsync(15001);
+      await timedOut;
+      const ctrl = new AbortController();
+      const cancelled = expect(fetchLaunchPage({ rocketId: 'all', page: 1, signal: ctrl.signal })).rejects.toMatchObject({ name: 'AbortError' });
+      ctrl.abort();
+      await cancelled;
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it('maps 5xx to server and 4xx to client', async () => {
     failWith(json({}, 503));

@@ -15,7 +15,7 @@ const cacheSlice = createSlice({
   reducers: {
     cachePut(state, { payload: { key, data } }) {
       if (!(key in state.entries)) state.order.push(key);
-      state.entries[key] = { data, fetchedAt: Date.now() };
+      state.entries[key] = { data };
       while (state.order.length > CACHE_MAX_ENTRIES) {
         delete state.entries[state.order.shift()];
       }

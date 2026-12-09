@@ -14,8 +14,12 @@ export const CACHE_MAX_ENTRIES = 100;
 /** Rocket filter value meaning "no filter". */
 export const ALL_ROCKETS = 'all';
 
+/** Abort a request that takes longer than this (ms). */
+export const REQUEST_TIMEOUT_MS = 15000;
+
 /**
- * Only launches up to today are listed. Fixed per page load so the query string,
- * and therefore the cache key and offsets, stay stable while the user browses.
+ * Only launches up to the moment the page loaded are listed (a full timestamp, so a launch that flew
+ * earlier today is included). Fixed per page load so the query string, and therefore the cache key
+ * and offsets, stay stable while the user browses.
  */
-export const LAUNCHED_BEFORE = new Date().toISOString().slice(0, 10);
+export const LAUNCHED_BEFORE = new Date().toISOString().slice(0, 19) + 'Z';

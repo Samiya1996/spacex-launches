@@ -3,12 +3,10 @@ import { cachePut, selectCacheEntry, launchCacheKey, ROCKETS_CACHE_KEY } from '.
 import { pageRequested, pageReceived, pageFailed, rocketChanged, refreshConfirmed } from './launchesSlice.js';
 import { rocketsRequested, rocketsReceived, rocketsFailed } from './rocketsSlice.js';
 
-/** In-flight requests by cache key: repeat callers share one request, and stale ones can be aborted. */
-const inflight = new Map();
-
 const serializeError = (e) => ({
   kind: e.kind || 'network',
   message: e.message || 'Something went wrong.',
+  retryAfter: e.retryAfter,
 });
 
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -20,7 +18,8 @@ const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  *                   (`onNetwork(data, changed)`)
  *  3. failure    -> with cached data on screen it is non-fatal, otherwise surfaced as an error
  */
-async function cacheThenNetwork({ dispatch, getState, key, load, onCached, onNetwork, onRequest, onError }) {
+/** `inflight` maps cache key -> {controller, promise}: repeat callers share one request, stale ones can be aborted. */
+async function cacheThenNetwork({ dispatch, getState, inflight, key, load, onCached, onNetwork, onRequest, onError }) {
   if (inflight.has(key)) return inflight.get(key).promise;
   const cached = selectCacheEntry(getState(), key);
   if (cached) onCached(cached.data);
@@ -44,12 +43,13 @@ async function cacheThenNetwork({ dispatch, getState, key, load, onCached, onNet
 }
 
 /** Loads one page (1-based) for the currently selected rocket. */
-export const loadPage = (page) => (dispatch, getState) => {
+export const loadPage = (page) => (dispatch, getState, { inflight }) => {
   const { rocketId } = getState().launches;
   const stillCurrent = () => getState().launches.rocketId === rocketId;
   return cacheThenNetwork({
     dispatch,
     getState,
+    inflight,
     key: launchCacheKey(rocketId, page),
     load: (signal) => fetchLaunchPage({ rocketId, page, signal }),
     onRequest: () => dispatch(pageRequested({ rocketId, page })),
@@ -64,7 +64,7 @@ export const loadPage = (page) => (dispatch, getState) => {
 };
 
 /** Switches the rocket filter, cancelling requests that belong to the previous filter. */
-export const selectRocket = (rocketId) => (dispatch) => {
+export const selectRocket = (rocketId) => (dispatch, _getState, { inflight }) => {
   for (const [key, { controller }] of inflight) {
     if (key.startsWith('launches:') && !key.startsWith(`launches:${rocketId}:`)) {
       controller.abort();
@@ -88,10 +88,11 @@ export const retryFailed = () => (dispatch, getState) => {
   return dispatch(loadPage(error?.page ?? 1));
 };
 
-export const loadRockets = () => (dispatch, getState) =>
+export const loadRockets = () => (dispatch, getState, { inflight }) =>
   cacheThenNetwork({
     dispatch,
     getState,
+    inflight,
     key: ROCKETS_CACHE_KEY,
     load: (signal) => fetchRockets({ signal }),
     onRequest: () => dispatch(rocketsRequested()),

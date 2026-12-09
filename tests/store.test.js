@@ -131,3 +131,19 @@ describe('cache eviction', () => {
     expect(entries[`k${CACHE_MAX_ENTRIES + 4}`]).toBeDefined();
   });
 });
+
+describe('request registry', () => {
+  it('is per store: a pending request in one store does not block another', async () => {
+    const gate = deferred();
+    const { impl } = installFetch();
+    impl.mockImplementationOnce(async () => { await gate.promise; return json({ count: 0, results: [] }); });
+    const a = createStore();
+    const pendingA = a.dispatch(selectRocket('all')); // never resolves until gate opens
+    const b = createStore();
+    await b.dispatch(selectRocket('all'));
+    expect(selectLaunches(b.getState())).toHaveLength(3);
+    expect(impl.mock.calls.filter(([u]) => u.includes('/launches/'))).toHaveLength(2); // one per store, not shared
+    gate.resolve();
+    await pendingA;
+  });
+});

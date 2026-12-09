@@ -14,6 +14,7 @@ const SkeletonRow = () => (
 export default function LaunchTable({ launches, loading, caption }) {
   return (
     <div className="table-card">
+      {/* Explicit roles keep table semantics when the CSS turns rows into cards below 900px. */}
       <table className="table" role="table" aria-busy={loading}>
         <caption className="sr-only">{caption}</caption>
         <thead role="rowgroup">

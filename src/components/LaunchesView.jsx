@@ -14,19 +14,13 @@ export default function LaunchesView() {
   const launches = useSelector(selectLaunches);
   const resultsRef = useRef(null);
 
-  // Buttons inside Notice unmount when activated; hand focus to the stable results region.
-  const act = (action) => () => {
-    dispatch(action);
-    resultsRef.current?.focus({ preventScroll: true });
-  };
-
   const loading = initial === 'loading';
   let body;
 
   if (initial === 'error') {
     const { title, text } = errorCopy(error);
     body = (
-      <Notice tone="error" title={title} action={<button type="button" className="button button--primary" onClick={act(retryFailed())}>Try again</button>}>
+      <Notice tone="error" title={title} action={<button type="button" className="button button--primary" onClick={() => { dispatch(retryFailed()); resultsRef.current?.focus({ preventScroll: true }); /* the button unmounts: keep focus */ }}>Try again</button>}>
         {text}
       </Notice>
     );
@@ -35,7 +29,7 @@ export default function LaunchesView() {
     body = (
       <Notice
         title={filtered ? `No launches found for ${rocket?.name ?? 'this rocket'}` : 'No launches to show right now'}
-        action={filtered && <button type="button" className="button" onClick={act(selectRocket(ALL_ROCKETS))}>Clear filter</button>}
+        action={filtered && <button type="button" className="button" onClick={() => { dispatch(selectRocket(ALL_ROCKETS)); resultsRef.current?.focus({ preventScroll: true }); }}>Clear filter</button>}
       >
         {filtered ? 'Try another rocket.' : 'Check back later.'}
       </Notice>

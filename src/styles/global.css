@@ -81,7 +81,7 @@ button, select { font: inherit; color: inherit; }
 .select select:hover:not(:disabled) { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
 .select select:disabled { cursor: progress; color: var(--muted); }
 .select__chevron { position: absolute; right: 14px; top: 12px; color: var(--muted); pointer-events: none; }
-.count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.count { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; line-height: 40px; /* centre on the 40px select */ }
 
 /* Table */
 .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
@@ -96,7 +96,7 @@ button, select { font: inherit; color: inherit; }
 .row:last-child .cell { border-bottom: 0; }
 .row:hover { background: color-mix(in srgb, var(--surface-2) 55%, transparent); }
 .mission-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.mission { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mission { font-weight: 600; }
 .cell--date { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 .details { color: var(--muted); }

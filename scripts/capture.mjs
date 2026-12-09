@@ -24,21 +24,50 @@ const longLaunch = (i) => {
   return l;
 };
 
+const pageOf = (r) => {
+  const o = Number(new URL(r.request().url()).searchParams.get('offset') || 0);
+  return recorded.results.slice(o, o + 3);
+};
+const rocketOf = (r) => new URL(r.request().url()).searchParams.get('rocket__configuration__id');
+const LAUNCHES = /launches\/\?/;
+const select = (page, id) => page.selectOption('#rocket-filter', id);
+
+// Each state sets up routes and may return an `after(page)` step that drives the UI before the screenshot.
 const states = {
-  loading: (page) => page.route(/launches\/\?/, () => {}), // never resolves -> skeleton
-  empty: (page) => page.route(/launches\/\?/, (r) => json(r, { count: 0, results: [] })),
-  error: (page) => page.route(/launches\/\?/, (r) => r.fulfill({ status: 429, headers: { 'access-control-allow-origin': '*' }, body: '{}' })),
-  populated: (page) => page.route(/launches\/\?/, (r) => {
-    const o = Number(new URL(r.request().url()).searchParams.get('offset') || 0);
-    return json(r, { count: 754, results: recorded.results.slice(o, o + 3) });
-  }),
-  'long-content': (page) => page.route(/launches\/\?/, (r) => json(r, { count: 9, results: [0, 1, 2].map(longLaunch) })),
+  loading: (page) => page.route(LAUNCHES, () => {}), // never resolves -> skeleton
+  empty: (page) => page.route(LAUNCHES, (r) => json(r, { count: 0, results: [] })),
+  error: (page) => page.route(LAUNCHES, (r) => json(r, { detail: 'Request was throttled. Expected available in 737 seconds.' }, 429)),
+  populated: (page) => page.route(LAUNCHES, (r) => json(r, { count: 754, results: pageOf(r) })),
+  'long-content': (page) => page.route(LAUNCHES, (r) => json(r, { count: 9, results: [0, 1, 2].map(longLaunch) })),
+  'end-of-list': (page) => page.route(LAUNCHES, (r) => json(r, { count: 3, results: pageOf(r) })),
+  'loading-more': async (page) => {
+    await page.route(LAUNCHES, (r) => (new URL(r.request().url()).searchParams.get('offset') === '0' ? json(r, { count: 754, results: pageOf(r) }) : undefined));
+    return (p) => p.getByRole('button', { name: 'Load more launches' }).click();
+  },
+  'filter-empty': async (page) => {
+    await page.route(LAUNCHES, (r) => json(r, rocketOf(r) ? { count: 0, results: [] } : { count: 754, results: pageOf(r) }));
+    return async (p) => { await select(p, '463'); };
+  },
+  'stale-banner': async (page) => {
+    let down = false;
+    await page.route(LAUNCHES, (r) => {
+      if (down) return r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' }, body: '{}' });
+      return json(r, rocketOf(r) ? { count: 1, results: recorded.results.slice(0, 1) } : { count: 754, results: pageOf(r) });
+    });
+    return async (p) => {
+      await select(p, '161'); // loads and caches the filtered page
+      await p.waitForSelector('tbody tr:not([aria-hidden])');
+      down = true; // from now on every refresh fails
+      await select(p, 'all'); // cached rows return instantly, the refresh fails -> banner
+      await p.getByText('Showing saved results').waitFor();
+    };
+  },
 };
 const viewports = { 1440: [1440, 900], 768: [768, 1024], 375: [375, 812] };
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
 try {
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE)).ok) break; } catch {} await sleep(200); }
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(BASE)).ok) break; } catch { /* server not up yet */ } await sleep(200); }
   mkdirSync(outDir, { recursive: true });
   const browser = await chromium.launch();
   const index = ['| file | route | viewport | theme | state |', '|---|---|---|---|---|'];
@@ -49,18 +78,20 @@ try {
     const ctx = await browser.newContext({ viewport: { width: W, height: H }, colorScheme: theme, reducedMotion: 'reduce' });
     const page = await ctx.newPage();
     const tag = `${state}/${w}/${theme}`;
-    const expected = state === 'error'; // the error state injects a 429 on purpose
+    let after;
+    const expected = ['error', 'stale-banner'].includes(state); // these states inject failures on purpose
     page.on('console', (m) => m.type() === 'error' && !expected && log.push(`[console.error] ${tag}: ${m.text()}`));
     page.on('pageerror', (e) => log.push(`[pageerror] ${tag}: ${e.message}`));
     page.on('requestfailed', (r) => log.push(`[requestfailed] ${tag}: ${r.url()} ${r.failure()?.errorText}`));
     page.on('response', (r) => r.status() >= 400 && !expected && log.push(`[http ${r.status()}] ${tag}: ${r.url()}`));
     if (!live) {
       await page.route(/launcher_configurations/, (r) => json(r, rockets));
-      await states[state](page);
+      after = await states[state](page);
     }
     await page.goto(BASE);
     if (state === 'loading') await sleep(400);
     else await page.waitForLoadState('networkidle').then(() => sleep(300));
+    if (typeof after === 'function') await after(page).then(() => sleep(500));
     const file = `launches__${state}__${w}__${theme}${live ? '__live' : ''}.png`;
     await page.screenshot({ path: `${outDir}/${file}`, fullPage: true });
     index.push(`| ${file} | / | ${W}x${H} | ${theme} | ${state} |`);

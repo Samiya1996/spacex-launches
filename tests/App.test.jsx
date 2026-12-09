@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { render, screen, within, waitFor, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
@@ -141,14 +142,99 @@ it('handles launches with missing details, image and date', async () => {
   expect(row.querySelector('.patch--empty')).toBeInTheDocument();
 });
 
-it('expands long descriptions', async () => {
-  const long = 'x '.repeat(200);
-  installFetch({ byRocket: { all: [rawLaunch(0, { mission: { ...rawLaunch(0).mission, description: long } })] } });
+// happy-dom has no layout: fake the measured clamp so the overflow-driven toggle can be exercised.
+const fakeLayout = (scrollHeight, clientHeight) => {
+  const sh = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
+  const ch = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientHeight');
+  Object.defineProperty(HTMLElement.prototype, 'scrollHeight', { configurable: true, get: () => scrollHeight });
+  Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => clientHeight });
+  return () => {
+    if (sh) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', sh); else delete HTMLElement.prototype.scrollHeight;
+    if (ch) Object.defineProperty(HTMLElement.prototype, 'clientHeight', ch); else delete HTMLElement.prototype.clientHeight;
+  };
+};
+
+it('offers "Show more" only when the description is actually truncated, and expands it', async () => {
+  const restore = fakeLayout(90, 63); // content taller than the clamp
+  try {
+    installFetch({ byRocket: { all: [rawLaunch(0)] } });
+    renderApp();
+    const toggle = await screen.findByRole('button', { name: /^Show more about/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await userEvent.click(toggle);
+    expect(screen.getByRole('button', { name: /^Show less about/ })).toHaveAttribute('aria-expanded', 'true');
+  } finally {
+    restore();
+  }
+});
+
+it('hides "Show more" when the text fits, even if it is long', async () => {
+  const restore = fakeLayout(63, 63);
+  try {
+    installFetch({ byRocket: { all: [rawLaunch(0, { mission: { ...rawLaunch(0).mission, description: 'x '.repeat(100) } })] } });
+    renderApp();
+    await findRows(1);
+    expect(screen.queryByRole('button', { name: /Show (more|less)/ })).not.toBeInTheDocument();
+  } finally {
+    restore();
+  }
+});
+
+it('does not truncate long mission names', async () => {
+  const name = 'Starlink Group 12-345 '.repeat(8);
+  installFetch({ byRocket: { all: [rawLaunch(0, { mission: { ...rawLaunch(0).mission, name } })] } });
   renderApp();
-  const toggle = await screen.findByRole('button', { name: /^Show more about/ });
-  expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  await userEvent.click(toggle);
-  expect(screen.getByRole('button', { name: /^Show less about/ })).toHaveAttribute('aria-expanded', 'true');
+  const row = (await findRows(1))[1];
+  expect(within(row).getByText(name.trim())).toBeInTheDocument();
+});
+
+it('shows a stand-in option when ?rocket= is trusted but the rocket list failed to load', async () => {
+  window.history.replaceState(null, '', '/?rocket=161');
+  const { impl } = installFetch({ byRocket: { 161: [rawLaunch(7)] } });
+  const real = impl.getMockImplementation();
+  impl.mockImplementation((url, o) => (url.includes('launcher_configurations') ? Promise.resolve(json({}, 500)) : real(url, o)));
+  renderApp();
+  await findRows(1);
+  expect(screen.getByLabelText('Rocket')).toHaveValue('161');
+  expect(screen.getByRole('option', { name: 'Selected rocket' })).toBeInTheDocument();
+  expect(window.location.search).toBe('?rocket=161'); // the deep link is kept
+});
+
+it('makes exactly one rockets and one filtered launches request for a deep link, even under StrictMode', async () => {
+  window.history.replaceState(null, '', '/?rocket=161');
+  const { calls } = installFetch({ byRocket: { 161: [rawLaunch(7)] } });
+  render(<StrictMode><Provider store={createStore()}><App /></Provider></StrictMode>);
+  await findRows(1);
+  const launches = launchCalls(calls);
+  expect(launches).toHaveLength(1);
+  expect(launches[0].searchParams.get('rocket__configuration__id')).toBe('161');
+  expect(calls.filter((u) => u.pathname.includes('launcher_configurations'))).toHaveLength(1);
+  expect(window.location.search).toBe('?rocket=161');
+});
+
+it('ignores a second click while a page is loading (one request per page)', async () => {
+  const gate = (await import('./helpers.js')).deferred();
+  const { impl, calls } = installFetch({ total: 40 });
+  const real = impl.getMockImplementation();
+  impl.mockImplementation(async (url, o) => {
+    if (url.includes('offset=3')) await gate.promise; // keep page 2 in flight
+    return real(url, o);
+  });
+  renderApp();
+  await findRows(3);
+  const btn = screen.getByRole('button', { name: 'Load more launches' });
+  await userEvent.click(btn);
+  await userEvent.click(btn); // second click while loading
+  gate.resolve();
+  await findRows(6);
+  expect(launchCalls(calls).filter((u) => u.searchParams.get('offset') === '3')).toHaveLength(1);
+  expect(launchCalls(calls).filter((u) => u.searchParams.get('offset') === '6')).toHaveLength(0);
+});
+
+it('shows how long to wait when the API reports its throttle window', async () => {
+  installFetch({ fail: () => json({ detail: 'Request was throttled. Expected available in 737 seconds.' }, 429) });
+  renderApp();
+  expect(await screen.findByText(/Try again in about 13 min/)).toBeInTheDocument();
 });
 
 it('moves focus to a stable element instead of dropping it to <body>', async () => {

@@ -1,36 +1,59 @@
-import { API_BASE, PAGE_SIZE, ALL_ROCKETS, LAUNCHED_BEFORE } from '../config.js';
+import { API_BASE, PAGE_SIZE, ALL_ROCKETS, LAUNCHED_BEFORE, REQUEST_TIMEOUT_MS } from '../config.js';
 
 /** Error with a machine-readable `kind` so the UI can pick the right message. */
 export class ApiError extends Error {
-  /** @param {'network'|'rate-limit'|'server'|'client'|'data'} kind */
-  constructor(kind, message) {
+  /** @param {'network'|'timeout'|'rate-limit'|'server'|'client'|'data'} kind */
+  constructor(kind, message, { retryAfter } = {}) {
     super(message);
     this.name = 'ApiError';
     this.kind = kind;
+    this.retryAfter = retryAfter; // seconds, when the API says how long to wait
   }
 }
 
-async function getJson(url, signal) {
-  let res;
-  try {
-    res = await fetch(url, { signal, headers: { Accept: 'application/json' } });
-  } catch (err) {
-    if (err?.name === 'AbortError') throw err;
-    throw new ApiError('network', 'Could not reach the server. Check your connection.');
-  }
+/**
+ * The API reports throttling as `{"detail": "Request was throttled. Expected available in 737 seconds."}`.
+ * (The Retry-After header is not exposed to browsers by its CORS policy.)
+ */
+const waitSecondsFrom = (body) => Number(/(\d+)\s*seconds?/i.exec(body?.detail ?? '')?.[1]) || undefined;
 
-  if (res.status === 429) {
-    // Retry-After is not exposed to browsers by this API's CORS policy, so no wait time is shown.
-    throw new ApiError('rate-limit', 'Too many requests to the launch API.');
-  }
-  if (!res.ok) {
-    const kind = res.status >= 500 ? 'server' : 'client';
-    throw new ApiError(kind, `The launch API responded with ${res.status}.`);
-  }
+async function getJson(url, signal) {
+  // One controller for both the caller's cancellation and our timeout; `timedOut` tells them apart.
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, REQUEST_TIMEOUT_MS);
+  const forwardAbort = () => controller.abort();
+  signal?.addEventListener('abort', forwardAbort, { once: true });
+
   try {
-    return await res.json();
-  } catch {
-    throw new ApiError('data', 'The launch API returned an unreadable response.');
+    let res;
+    try {
+      res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    } catch (err) {
+      if (timedOut) throw new ApiError('timeout', 'The launch API took too long to respond.');
+      if (err?.name === 'AbortError') throw err;
+      throw new ApiError('network', 'Could not reach the server. Check your connection.');
+    }
+
+    if (res.status === 429) {
+      const body = await res.json().catch(() => null);
+      throw new ApiError('rate-limit', 'Too many requests to the launch API.', { retryAfter: waitSecondsFrom(body) });
+    }
+    if (!res.ok) {
+      throw new ApiError(res.status >= 500 ? 'server' : 'client', `The launch API responded with ${res.status}.`);
+    }
+    try {
+      return await res.json();
+    } catch {
+      if (timedOut) throw new ApiError('timeout', 'The launch API took too long to respond.');
+      throw new ApiError('data', 'The launch API returned an unreadable response.');
+    }
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', forwardAbort);
   }
 }
 

@@ -19,6 +19,7 @@ export default function Patch({ src, label }) {
       alt={`${label} launch image`}
       width="56"
       height="56"
+      referrerPolicy="no-referrer"
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
