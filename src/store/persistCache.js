@@ -1,13 +1,22 @@
+import { SNAPSHOT_KEY_PREFIX, ROCKETS_CACHE_KEY } from './cacheSlice.js';
+
 const STORAGE_KEY = 'spacex-launches:cache:v2';
 const SAVE_DELAY_MS = 300;
 
 const isCacheShape = (c) => c && typeof c.entries === 'object' && Array.isArray(c.order);
 
-/** Cache saved by an earlier visit in this tab, or undefined (storage off, empty or corrupt). */
+const belongsToThisSnapshot = (key) => key === ROCKETS_CACHE_KEY || key.startsWith(SNAPSHOT_KEY_PREFIX);
+
+/**
+ * Cache saved earlier in this tab, or undefined (storage off, empty or corrupt). Launch pages from an older
+ * snapshot (a different cutoff) are dropped so they can never be mixed with pages of the current one.
+ */
 export function loadPersistedCache() {
   try {
     const cache = JSON.parse(sessionStorage.getItem(STORAGE_KEY));
-    return isCacheShape(cache) ? cache : undefined;
+    if (!isCacheShape(cache)) return undefined;
+    const order = cache.order.filter(belongsToThisSnapshot);
+    return { order, entries: Object.fromEntries(order.map((key) => [key, cache.entries[key]])) };
   } catch {
     return undefined;
   }

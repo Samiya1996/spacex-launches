@@ -22,7 +22,7 @@ npm run build && npm run preview
 
 ## API notes (deviations from the supplied URL)
 - `manufacturer__name=SpaceX` is silently ignored by `/launches/` in v2.3.0 (it returns every launch, e.g. Sputnik), so the app queries `lsp__name=SpaceX`.
-- Only launches up to the moment the page loaded are listed, newest first (`net__lte`, `ordering=-net`).
+- Only launches up to a cutoff are listed, newest first (`net__lte`, `ordering=-net`). The cutoff defines the result set, so it is part of every cache key. A tab keeps the same cutoff for 30 minutes (`src/snapshot.js`), so reloads reuse a consistent set of saved pages; after that a new cutoff starts a clean snapshot.
 - The API's `mission_patches` is not present in normal mode, so the patch column uses the launch's `image.thumbnail_url`, as the brief asks.
 - The unauthenticated API allows roughly 15 requests per hour. The cache keeps this manageable and a friendly error with a retry countdown is shown when it is hit. An error boundary keeps a render crash from leaving a blank page.
 

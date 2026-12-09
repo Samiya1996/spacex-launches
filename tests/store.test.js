@@ -5,6 +5,7 @@ import { cachePut, launchCacheKey } from '../src/store/cacheSlice.js';
 import { CACHE_MAX_ENTRIES } from '../src/config.js';
 import { installFetch, rawLaunch, json, deferred } from './helpers.js';
 import { normalizeLaunch } from '../src/api/launchApi.js';
+import { LAUNCHED_BEFORE } from '../src/config.js';
 
 afterEach(() => vi.unstubAllGlobals());
 const flush = () => new Promise((r) => setTimeout(r, 0));
@@ -149,7 +150,7 @@ describe('request registry', () => {
 });
 
 describe('cache keys', () => {
-  it('include the sort order, rocket and page', () => {
-    expect(launchCacheKey('161', 2)).toBe('launches:-net:161:2');
+  it('include the sort order, cutoff, rocket and page, because together they define the result set', () => {
+    expect(launchCacheKey('161', 2)).toBe(`launches:-net:${LAUNCHED_BEFORE}:161:2`);
   });
 });

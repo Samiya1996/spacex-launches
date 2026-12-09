@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { createStore } from '../src/store/store.js';
-import { cachePut } from '../src/store/cacheSlice.js';
+import { cachePut, launchCacheKey } from '../src/store/cacheSlice.js';
 import { loadPage } from '../src/store/thunks.js';
 import { selectLaunches } from '../src/store/launchesSlice.js';
 import { loadPersistedCache, persistCache, clearPersistedCache } from '../src/store/persistCache.js';
@@ -15,12 +15,24 @@ describe('persisted cache', () => {
     vi.useFakeTimers();
     const store = createStore();
     persistCache(store);
-    store.dispatch(cachePut({ key: 'k', data: { n: 1 } }));
+    const key = launchCacheKey('all', 1);
+    store.dispatch(cachePut({ key, data: { n: 1 } }));
     expect(loadPersistedCache()).toBeUndefined(); // not yet written
     vi.advanceTimersByTime(300);
     const restored = loadPersistedCache();
-    expect(restored.entries.k.data).toEqual({ n: 1 });
-    expect(createStore({ cache: restored }).getState().cache.entries.k).toBeDefined();
+    expect(restored.entries[key].data).toEqual({ n: 1 });
+    expect(createStore({ cache: restored }).getState().cache.entries[key]).toBeDefined();
+  });
+
+  it('drops launch pages saved under an older cutoff but keeps the rocket list', () => {
+    const store = createStore();
+    persistCache(store);
+    vi.useFakeTimers();
+    store.dispatch(cachePut({ key: 'launches:-net:2020-01-01T00:00:00Z:all:1', data: { old: true } }));
+    store.dispatch(cachePut({ key: launchCacheKey('all', 1), data: { fresh: true } }));
+    store.dispatch(cachePut({ key: 'rockets', data: [] }));
+    vi.advanceTimersByTime(300);
+    expect(Object.keys(loadPersistedCache().entries).sort()).toEqual([launchCacheKey('all', 1), 'rockets'].sort());
   });
 
   it('ignores corrupt or foreign data and survives unavailable storage', () => {

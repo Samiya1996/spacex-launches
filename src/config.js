@@ -1,3 +1,5 @@
+import { startSnapshot } from './snapshot.js';
+
 // All tunables live here so behaviour is easy to review and change.
 export const API_BASE =
   import.meta.env.VITE_API_BASE || 'https://ll.thespacedevs.com/2.3.0';
@@ -23,9 +25,5 @@ export const ALL_ROCKETS = 'all';
 /** Abort a request that takes longer than this (ms). */
 export const REQUEST_TIMEOUT_MS = 15000;
 
-/**
- * Only launches up to the moment the page loaded are listed (a full timestamp, so a launch that flew
- * earlier today is included). Fixed per page load so the query string, and therefore the cache key
- * and offsets, stay stable while the user browses.
- */
-export const LAUNCHED_BEFORE = new Date().toISOString().slice(0, 19) + 'Z';
+/** Only launches up to this moment are listed (a full timestamp); see snapshot.js for how long it is kept. */
+export const LAUNCHED_BEFORE = startSnapshot();

@@ -1,8 +1,9 @@
 import { createSlice } from '@reduxjs/toolkit';
-import { CACHE_MAX_ENTRIES, LAUNCH_ORDERING } from '../config.js';
+import { CACHE_MAX_ENTRIES, LAUNCH_ORDERING, LAUNCHED_BEFORE } from '../config.js';
 
-/** Key prefix of every cached launch page for one rocket filter. */
-export const launchKeyPrefix = (rocketId) => `launches:${LAUNCH_ORDERING}:${rocketId}:`;
+/** Everything that defines a result set is in the key: sort order, cutoff, rocket and page. */
+export const SNAPSHOT_KEY_PREFIX = `launches:${LAUNCH_ORDERING}:${LAUNCHED_BEFORE}:`;
+export const launchKeyPrefix = (rocketId) => `${SNAPSHOT_KEY_PREFIX}${rocketId}:`;
 export const launchCacheKey = (rocketId, page) => `${launchKeyPrefix(rocketId)}${page}`;
 export const ROCKETS_CACHE_KEY = 'rockets';
 
