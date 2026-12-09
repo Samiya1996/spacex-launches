@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 
+const SUPPORTED = typeof IntersectionObserver !== 'undefined';
+
 /**
  * Calls `onReach` when the returned ref'd element scrolls near the viewport.
  * `resetKey` re-arms the observer after each load: an element that never left the
@@ -9,8 +11,10 @@ import { useEffect, useRef } from 'react';
 export function useInfiniteScroll(onReach, { enabled, resetKey }) {
   const ref = useRef(null);
   const cb = useRef(onReach);
-  cb.current = onReach;
-  const supported = typeof IntersectionObserver !== 'undefined';
+  useEffect(() => {
+    cb.current = onReach; // latest callback, assigned outside render
+  });
+  const supported = SUPPORTED;
 
   useEffect(() => {
     const el = ref.current;

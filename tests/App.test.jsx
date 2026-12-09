@@ -70,7 +70,7 @@ it('shows a rate-limit error and recovers on retry', async () => {
   let blocked = true;
   const { impl } = installFetch();
   const real = impl.getMockImplementation();
-  impl.mockImplementation((url, opts) => (blocked && url.includes('/launches/') ? Promise.resolve(json({}, 429, { 'Retry-After': '600' })) : real(url, opts)));
+  impl.mockImplementation((url, opts) => (blocked && url.includes('/launches/') ? Promise.resolve(json({}, 429)) : real(url, opts)));
   renderApp();
   expect(await screen.findByText('Rate limit reached')).toBeInTheDocument();
   blocked = false;
@@ -137,15 +137,89 @@ it('handles launches with missing details, image and date', async () => {
   expect(within(row).getByText('Mystery')).toBeInTheDocument();
   expect(within(row).getByText('TBD')).toBeInTheDocument();
   expect(within(row).getByText('No details available')).toBeInTheDocument();
-  expect(within(row).getByRole('img')).toHaveAccessibleName(/No image/);
+  expect(within(row).queryByRole('img')).not.toBeInTheDocument(); // decorative placeholder, no broken <img>
+  expect(row.querySelector('.patch--empty')).toBeInTheDocument();
 });
 
 it('expands long descriptions', async () => {
   const long = 'x '.repeat(200);
   installFetch({ byRocket: { all: [rawLaunch(0, { mission: { ...rawLaunch(0).mission, description: long } })] } });
   renderApp();
-  const toggle = await screen.findByRole('button', { name: 'Show more' });
+  const toggle = await screen.findByRole('button', { name: /^Show more about/ });
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await userEvent.click(toggle);
-  expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('button', { name: /^Show less about/ })).toHaveAttribute('aria-expanded', 'true');
+});
+
+it('moves focus to a stable element instead of dropping it to <body>', async () => {
+  const { impl } = installFetch({ total: 40 });
+  const real = impl.getMockImplementation();
+  let fail = true;
+  impl.mockImplementation((url, o) => (fail && url.includes('offset=3') ? Promise.resolve(json({}, 500)) : real(url, o)));
+  renderApp();
+  await findRows(3);
+  const loadMore = screen.getByRole('button', { name: 'Load more launches' });
+  loadMore.focus();
+  await userEvent.keyboard('{Enter}');
+  // the failed page replaces the button; focus must be on the footer, then on retry it stays inside it
+  const retry = await screen.findByRole('button', { name: 'Try again' });
+  fail = false;
+  retry.focus();
+  await userEvent.keyboard('{Enter}');
+  await findRows(6);
+  expect(document.activeElement).not.toBe(document.body);
+});
+
+it('keeps focus on the Load more button while a page is loading', async () => {
+  installFetch({ total: 40 });
+  renderApp();
+  await findRows(3);
+  const btn = screen.getByRole('button', { name: 'Load more launches' });
+  btn.focus();
+  await userEvent.keyboard('{Enter}');
+  expect(document.activeElement).not.toBe(document.body);
+  await findRows(6);
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Load more launches' }));
+});
+
+it('retries automatically when the connection comes back after a network failure', async () => {
+  const { impl } = installFetch();
+  const real = impl.getMockImplementation();
+  let offline = true;
+  impl.mockImplementation((url, o) => (offline && url.includes('/launches/') ? Promise.reject(new TypeError('Failed to fetch')) : real(url, o)));
+  renderApp();
+  expect(await screen.findByText("You're offline")).toBeInTheDocument();
+  offline = false;
+  act(() => { window.dispatchEvent(new Event('online')); });
+  await findRows(3);
+});
+
+it('keeps cached rows and shows the saved-results banner when a background refresh fails', async () => {
+  const { impl } = installFetch({ byRocket: { 161: [rawLaunch(50)] } });
+  const real = impl.getMockImplementation();
+  renderApp();
+  await findRows(3);
+  const select = screen.getByLabelText('Rocket');
+  await waitFor(() => expect(within(select).getAllByRole('option').length).toBe(14));
+  await userEvent.selectOptions(select, '161');
+  await findRows(1);
+  impl.mockImplementation((url, o) => (url.includes('/launches/') ? Promise.resolve(json({}, 503)) : real(url, o)));
+  await userEvent.selectOptions(select, 'all'); // cached page 1 returns instantly, refresh fails
+  await findRows(3);
+  expect(await screen.findByText(/Showing saved results/)).toBeInTheDocument();
+});
+
+it('falls back to a Load more button when IntersectionObserver is unavailable', async () => {
+  vi.stubGlobal('IntersectionObserver', undefined);
+  vi.resetModules();
+  installFetch({ total: 40 });
+  const { default: FreshApp } = await import('../src/App.jsx');
+  const { createStore: fresh } = await import('../src/store/store.js');
+  render(<Provider store={fresh()}><FreshApp /></Provider>);
+  await findRows(3);
+  for (let i = 0; i < 9; i++) {
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more launches' }));
+    await findRows(3 * (i + 2));
+  }
+  expect(screen.getByRole('button', { name: 'Load more launches' })).toBeInTheDocument(); // still a button at page 11
 });

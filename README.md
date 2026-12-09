@@ -1,0 +1,26 @@
+# SpaceX launches
+
+React (JavaScript) + Redux Toolkit app that lists SpaceX launches from the public [Launch Library 2](https://ll.thespacedevs.com/docs/) API.
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # Vitest + Testing Library
+npm run build && npm run preview
+```
+
+## What it does
+- Table of launches: mission, rocket, launch date, details and patch (`image.thumbnail_url`).
+- Rocket filter (drop-down of every SpaceX rocket configuration); the choice is kept in the URL (`?rocket=<id>`).
+- Pages of 3 records: pages 1–10 via a "Load more launches" button, infinite scroll from page 11.
+- `cache-then-network` cache (see `src/store/thunks.js`): cached pages render immediately and are always revalidated; a failed revalidation keeps the cached rows and shows a notice. Requests are de-duplicated and cancelled when the filter changes.
+- Loading, empty, error (including API rate limits and offline) states; light and dark themes follow the system.
+
+## API notes (deviations from the supplied URL)
+- `manufacturer__name=SpaceX` is silently ignored by `/launches/` in v2.3.0 (it returns every launch, e.g. Sputnik), so the app queries `lsp__name=SpaceX`.
+- Only launches up to today are listed, newest first (`net__lte`, `ordering=-net`).
+- The API's `mission_patches` is not present in normal mode, so the patch column uses the launch's `image.thumbnail_url`, as the brief asks.
+- The unauthenticated API allows roughly 15 requests per hour. The cache keeps this manageable and a friendly error is shown when it is hit.
+
+## Dev tooling
+`npm run capture -- <dir>` (after `npm run build`) writes the screenshot matrix used for design review, replaying recorded API responses from `tests/fixtures`.

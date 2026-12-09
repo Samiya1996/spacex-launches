@@ -14,18 +14,18 @@ const SkeletonRow = () => (
 export default function LaunchTable({ launches, loading, caption }) {
   return (
     <div className="table-card">
-      <table className="table" aria-busy={loading}>
+      <table className="table" role="table" aria-busy={loading}>
         <caption className="sr-only">{caption}</caption>
-        <thead>
-          <tr>
-            <th scope="col">Mission</th>
-            <th scope="col">Rocket</th>
-            <th scope="col">Launch date</th>
-            <th scope="col">Details</th>
-            <th scope="col">Patch</th>
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Mission name</th>
+            <th scope="col" role="columnheader">Rocket name</th>
+            <th scope="col" role="columnheader">Launch date</th>
+            <th scope="col" role="columnheader">Details</th>
+            <th scope="col" role="columnheader">Patch</th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           {loading
             ? Array.from({ length: PAGE_SIZE }, (_, i) => <SkeletonRow key={i} />)
             : launches.map((l) => <LaunchRow key={l.id} launch={l} />)}

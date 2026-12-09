@@ -1,7 +1,6 @@
 import { useDispatch, useSelector } from 'react-redux';
 import { ALL_ROCKETS } from '../config.js';
-import { selectRocket } from '../store/thunks.js';
-import { loadRockets } from '../store/thunks.js';
+import { selectRocket, loadRockets } from '../store/thunks.js';
 
 export default function RocketFilter() {
   const dispatch = useDispatch();

@@ -80,7 +80,7 @@ describe('cache-then-network', () => {
   });
 
   it('surfaces an error when there is nothing cached', async () => {
-    installFetch({ fail: () => json({}, 429, { 'Retry-After': '60' }) });
+    installFetch({ fail: () => json({}, 429) });
     const store = createStore();
     await store.dispatch(selectRocket('all'));
     expect(store.getState().launches).toMatchObject({ initial: 'error', error: { kind: 'rate-limit', page: 1 } });

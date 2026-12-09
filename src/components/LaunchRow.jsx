@@ -13,8 +13,8 @@ const statusTone = (abbrev = '') => {
 function LaunchRow({ launch }) {
   const { label, title, dateTime } = formatLaunchDate(launch.date, launch.datePrecision);
   return (
-    <tr className="row">
-      <td className="cell cell--mission">
+    <tr className="row" role="row">
+      <td role="cell" className="cell cell--mission">
         <div className="mission-wrap">
           <span className="mission" title={launch.mission}>{launch.mission}</span>
           {launch.status && (
@@ -22,12 +22,12 @@ function LaunchRow({ launch }) {
           )}
         </div>
       </td>
-      <td className="cell cell--rocket">{launch.rocket}</td>
-      <td className="cell cell--date">
+      <td role="cell" className="cell cell--rocket">{launch.rocket}</td>
+      <td role="cell" className="cell cell--date">
         <time dateTime={dateTime} title={title}>{label}</time>
       </td>
-      <td className="cell cell--details"><Details text={launch.details} /></td>
-      <td className="cell cell--patch"><Patch src={launch.patch} label={launch.mission} /></td>
+      <td role="cell" className="cell cell--details"><Details text={launch.details} label={launch.mission} /></td>
+      <td role="cell" className="cell cell--patch"><Patch src={launch.patch} label={launch.mission} /></td>
     </tr>
   );
 }

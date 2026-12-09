@@ -3,12 +3,10 @@ import { API_BASE, PAGE_SIZE, ALL_ROCKETS, LAUNCHED_BEFORE } from '../config.js'
 /** Error with a machine-readable `kind` so the UI can pick the right message. */
 export class ApiError extends Error {
   /** @param {'network'|'rate-limit'|'server'|'client'|'data'} kind */
-  constructor(kind, message, { status, retryAfter } = {}) {
+  constructor(kind, message) {
     super(message);
     this.name = 'ApiError';
     this.kind = kind;
-    this.status = status;
-    this.retryAfter = retryAfter;
   }
 }
 
@@ -22,15 +20,12 @@ async function getJson(url, signal) {
   }
 
   if (res.status === 429) {
-    const retryAfter = Number(res.headers.get('Retry-After')) || undefined;
-    throw new ApiError('rate-limit', 'Too many requests to the launch API.', {
-      status: 429,
-      retryAfter,
-    });
+    // Retry-After is not exposed to browsers by this API's CORS policy, so no wait time is shown.
+    throw new ApiError('rate-limit', 'Too many requests to the launch API.');
   }
   if (!res.ok) {
     const kind = res.status >= 500 ? 'server' : 'client';
-    throw new ApiError(kind, `The launch API responded with ${res.status}.`, { status: res.status });
+    throw new ApiError(kind, `The launch API responded with ${res.status}.`);
   }
   try {
     return await res.json();

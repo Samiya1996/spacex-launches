@@ -27,7 +27,7 @@ const longLaunch = (i) => {
 const states = {
   loading: (page) => page.route(/launches\/\?/, () => {}), // never resolves -> skeleton
   empty: (page) => page.route(/launches\/\?/, (r) => json(r, { count: 0, results: [] })),
-  error: (page) => page.route(/launches\/\?/, (r) => r.fulfill({ status: 429, headers: { 'access-control-allow-origin': '*', 'retry-after': '1800' }, body: '{}' })),
+  error: (page) => page.route(/launches\/\?/, (r) => r.fulfill({ status: 429, headers: { 'access-control-allow-origin': '*' }, body: '{}' })),
   populated: (page) => page.route(/launches\/\?/, (r) => {
     const o = Number(new URL(r.request().url()).searchParams.get('offset') || 0);
     return json(r, { count: 754, results: recorded.results.slice(o, o + 3) });

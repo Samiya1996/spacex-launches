@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
+import { useDispatch, useSelector, useStore } from 'react-redux';
 import RocketFilter from './components/RocketFilter.jsx';
 import LaunchesView from './components/LaunchesView.jsx';
 import { ALL_ROCKETS } from './config.js';
@@ -9,6 +9,7 @@ const readRocketParam = () => new URLSearchParams(window.location.search).get('r
 
 export default function App() {
   const dispatch = useDispatch();
+  const store = useStore();
   const rocketId = useSelector((s) => s.launches.rocketId);
   const total = useSelector((s) => s.launches.total);
   const { options, status } = useSelector((s) => s.rockets);
@@ -16,9 +17,19 @@ export default function App() {
 
   // Initial load: restore the filter from the URL, then fetch rockets and the first page.
   useEffect(() => {
-    dispatch(loadRockets());
-    dispatch(selectRocket(readRocketParam()));
-  }, [dispatch]);
+    const wanted = readRocketParam();
+    const rocketsReady = dispatch(loadRockets());
+    if (wanted === ALL_ROCKETS) {
+      dispatch(selectRocket(ALL_ROCKETS));
+      return;
+    }
+    // Validate a ?rocket= value against the real options first, so a stale id costs no launches request.
+    rocketsReady.then(() => {
+      const known = store.getState().rockets.options.some((r) => r.id === wanted);
+      const failed = store.getState().rockets.status === 'error'; // can't validate: trust the URL
+      dispatch(selectRocket(known || failed ? wanted : ALL_ROCKETS));
+    });
+  }, [dispatch, store]);
 
   // Keep the filter shareable in the URL.
   useEffect(() => {

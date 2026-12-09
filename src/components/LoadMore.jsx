@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { BUTTON_PAGES } from '../config.js';
 import { loadNextPage, retryFailed } from '../store/thunks.js';
@@ -10,6 +11,8 @@ const Spinner = () => <span className="spinner" aria-hidden="true" />;
 /**
  * Footer below the table. Pages 1-10 load via an explicit button;
  * from page 11 an IntersectionObserver sentinel loads more as the user scrolls.
+ * The footer element is stable across states and is the focus target whenever the
+ * control the user activated disappears, so keyboard focus never falls back to <body>.
  */
 export default function LoadMore() {
   const dispatch = useDispatch();
@@ -19,43 +22,50 @@ export default function LoadMore() {
   const hasMore = useSelector(selectHasMore);
   const loadedPages = useSelector(selectLoadedPages);
   const count = useSelector(selectLaunches).length;
+  const footerRef = useRef(null);
 
   const useButton = loadedPages < BUTTON_PAGES;
   const loading = more === 'loading';
   const failed = more === 'error';
   const scrollEnabled = hasMore && !useButton && !loading && !failed;
-  const { ref, supported } = useInfiniteScroll(() => dispatch(loadNextPage()), {
+  const { ref: sentinelRef, supported } = useInfiniteScroll(() => dispatch(loadNextPage()), {
     enabled: scrollEnabled,
     resetKey: loadedPages,
   });
 
+  const focusFooter = () => footerRef.current?.focus({ preventScroll: true });
+
+  // The "Load more" button is replaced by the scroll sentinel after page 10: keep focus in the footer.
+  useEffect(() => {
+    if (!useButton && document.activeElement === document.body) focusFooter();
+  }, [useButton]);
+
+  let content = null;
   if (failed) {
     const { title, text } = errorCopy(error);
-    return (
-      <div className="footer" role="alert">
-        <span className="footer__text"><strong>{title}.</strong> {text}</span>
-        <button type="button" className="button" onClick={() => dispatch(retryFailed())}>Try again</button>
-      </div>
+    content = (
+      <>
+        <span className="footer__text" role="alert"><strong>{title}.</strong> {text}</span>
+        <button type="button" className="button" onClick={() => { dispatch(retryFailed()); focusFooter(); }}>Try again</button>
+      </>
+    );
+  } else if (!hasMore) {
+    if (!count) return null;
+    content = <span className="footer__text">You&apos;ve reached the end · {total} launches</span>;
+  } else if (useButton || !supported) {
+    // aria-disabled (not `disabled`) so the button keeps keyboard focus while loading.
+    content = (
+      <button type="button" className="button" aria-disabled={loading} onClick={() => !loading && dispatch(loadNextPage())}>
+        {loading ? <><Spinner /> Loading…</> : 'Load more launches'}
+      </button>
+    );
+  } else {
+    content = (
+      <span className="footer__text" ref={sentinelRef}>
+        {loading ? <><Spinner /> Loading more…</> : 'Scroll for more'}
+      </span>
     );
   }
 
-  if (!hasMore) {
-    return count ? <p className="footer footer__text">You&apos;ve reached the end · {total} launches</p> : null;
-  }
-
-  if (useButton || !supported) {
-    return (
-      <div className="footer">
-        <button type="button" className="button button--primary" disabled={loading} onClick={() => dispatch(loadNextPage())}>
-          {loading ? <><Spinner /> Loading…</> : 'Load more launches'}
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="footer" ref={ref}>
-      {loading ? <span className="footer__text"><Spinner /> Loading more…</span> : <span className="footer__text">Scroll for more</span>}
-    </div>
-  );
+  return <div className="footer" ref={footerRef} tabIndex={-1}>{content}</div>;
 }

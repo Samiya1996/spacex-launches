@@ -20,13 +20,9 @@ const cacheSlice = createSlice({
         delete state.entries[state.order.shift()];
       }
     },
-    cacheClear(state) {
-      state.entries = {};
-      state.order = [];
-    },
   },
 });
 
-export const { cachePut, cacheClear } = cacheSlice.actions;
+export const { cachePut } = cacheSlice.actions;
 export const selectCacheEntry = (state, key) => state.cache.entries[key];
 export default cacheSlice.reducer;

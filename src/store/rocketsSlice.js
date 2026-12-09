@@ -2,7 +2,7 @@ import { createSlice } from '@reduxjs/toolkit';
 
 const rocketsSlice = createSlice({
   name: 'rockets',
-  initialState: { options: [], status: 'idle', error: null }, // idle | loading | ready | error
+  initialState: { options: [], status: 'idle' }, // idle | loading | ready | error
   reducers: {
     rocketsRequested(state) {
       if (!state.options.length) state.status = 'loading';
@@ -10,12 +10,10 @@ const rocketsSlice = createSlice({
     rocketsReceived(state, { payload }) {
       state.options = payload;
       state.status = 'ready';
-      state.error = null;
     },
-    rocketsFailed(state, { payload }) {
+    rocketsFailed(state) {
       if (state.options.length) return; // cached options are still usable
       state.status = 'error';
-      state.error = payload;
     },
   },
 });

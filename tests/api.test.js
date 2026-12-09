@@ -34,9 +34,9 @@ describe('launchUrl', () => {
 
 describe('request errors', () => {
   const failWith = (res) => installFetch({ fail: () => res });
-  it('maps 429 to rate-limit with Retry-After', async () => {
-    failWith(json({}, 429, { 'Retry-After': '120' }));
-    await expect(fetchLaunchPage({ rocketId: 'all', page: 1 })).rejects.toMatchObject({ kind: 'rate-limit', retryAfter: 120 });
+  it('maps 429 to rate-limit', async () => {
+    failWith(json({}, 429));
+    await expect(fetchLaunchPage({ rocketId: 'all', page: 1 })).rejects.toMatchObject({ kind: 'rate-limit' });
   });
   it('maps 5xx to server and 4xx to client', async () => {
     failWith(json({}, 503));

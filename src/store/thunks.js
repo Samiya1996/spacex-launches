@@ -3,13 +3,12 @@ import { cachePut, selectCacheEntry, launchCacheKey, ROCKETS_CACHE_KEY } from '.
 import { pageRequested, pageReceived, pageFailed, rocketChanged, refreshConfirmed } from './launchesSlice.js';
 import { rocketsRequested, rocketsReceived, rocketsFailed } from './rocketsSlice.js';
 
-/** In-flight requests by cache key: de-duplicates repeat calls and lets us abort stale ones. */
+/** In-flight requests by cache key: repeat callers share one request, and stale ones can be aborted. */
 const inflight = new Map();
 
 const serializeError = (e) => ({
   kind: e.kind || 'network',
   message: e.message || 'Something went wrong.',
-  retryAfter: e.retryAfter,
 });
 
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -22,23 +21,26 @@ const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  *  3. failure    -> with cached data on screen it is non-fatal, otherwise surfaced as an error
  */
 async function cacheThenNetwork({ dispatch, getState, key, load, onCached, onNetwork, onRequest, onError }) {
-  if (inflight.has(key)) return;
+  if (inflight.has(key)) return inflight.get(key).promise;
   const cached = selectCacheEntry(getState(), key);
   if (cached) onCached(cached.data);
   else onRequest();
 
   const controller = new AbortController();
-  inflight.set(key, controller);
-  try {
-    const data = await load(controller.signal);
-    dispatch(cachePut({ key, data }));
-    onNetwork(data, !cached || !isSame(cached.data, data));
-  } catch (e) {
-    if (e?.name === 'AbortError') return;
-    onError(serializeError(e), Boolean(cached));
-  } finally {
-    if (inflight.get(key) === controller) inflight.delete(key);
-  }
+  const promise = (async () => {
+    try {
+      const data = await load(controller.signal);
+      dispatch(cachePut({ key, data }));
+      onNetwork(data, !cached || !isSame(cached.data, data));
+    } catch (e) {
+      if (e?.name === 'AbortError') return;
+      onError(serializeError(e), Boolean(cached));
+    } finally {
+      if (inflight.get(key)?.controller === controller) inflight.delete(key);
+    }
+  })();
+  inflight.set(key, { controller, promise });
+  return promise;
 }
 
 /** Loads one page (1-based) for the currently selected rocket. */
@@ -63,7 +65,7 @@ export const loadPage = (page) => (dispatch, getState) => {
 
 /** Switches the rocket filter, cancelling requests that belong to the previous filter. */
 export const selectRocket = (rocketId) => (dispatch) => {
-  for (const [key, controller] of inflight) {
+  for (const [key, { controller }] of inflight) {
     if (key.startsWith('launches:') && !key.startsWith(`launches:${rocketId}:`)) {
       controller.abort();
       inflight.delete(key);

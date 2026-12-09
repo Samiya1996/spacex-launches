@@ -17,8 +17,7 @@ export default function Notice({ tone = 'empty', title, children, action }) {
 
 export function errorCopy(error) {
   if (error?.kind === 'rate-limit') {
-    const wait = error.retryAfter ? ` Try again in about ${Math.ceil(error.retryAfter / 60)} min.` : ' Please wait a moment and try again.';
-    return { title: 'Rate limit reached', text: `The free launch API allows only a few requests per hour.${wait}` };
+    return { title: 'Rate limit reached', text: 'The free launch API allows only a few requests per hour. Please wait a few minutes and try again.' };
   }
   if (error?.kind === 'network') return { title: "You're offline", text: error.message };
   return { title: "Couldn't load launches", text: error?.message || 'Something went wrong.' };
