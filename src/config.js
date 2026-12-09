@@ -8,6 +8,12 @@ export const PAGE_SIZE = 3;
 /** Pages loaded through the "Load more" button; page 11 onwards uses infinite scroll. */
 export const BUTTON_PAGES = 10;
 
+/**
+ * Fixed sort for every launch query (newest first). Offset pagination is only stable with a
+ * deterministic order, and the order is part of each cache key so a change can never mix cached pages.
+ */
+export const LAUNCH_ORDERING = '-net';
+
 /** Max cached query results kept in memory (oldest evicted first). */
 export const CACHE_MAX_ENTRIES = 100;
 

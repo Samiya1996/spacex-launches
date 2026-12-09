@@ -1,4 +1,4 @@
-import { API_BASE, PAGE_SIZE, ALL_ROCKETS, LAUNCHED_BEFORE, REQUEST_TIMEOUT_MS } from '../config.js';
+import { API_BASE, PAGE_SIZE, ALL_ROCKETS, LAUNCHED_BEFORE, LAUNCH_ORDERING, REQUEST_TIMEOUT_MS } from '../config.js';
 
 /** Error with a machine-readable `kind` so the UI can pick the right message. */
 export class ApiError extends Error {
@@ -83,7 +83,7 @@ export function launchUrl({ rocketId = ALL_ROCKETS, page = 1 } = {}) {
     limit: String(PAGE_SIZE),
     offset: String((page - 1) * PAGE_SIZE),
     lsp__name: 'SpaceX', // `manufacturer__name` is silently ignored by API v2.3.0
-    ordering: '-net',
+    ordering: LAUNCH_ORDERING,
     net__lte: LAUNCHED_BEFORE,
   });
   if (rocketId !== ALL_ROCKETS) params.set('rocket__configuration__id', rocketId);

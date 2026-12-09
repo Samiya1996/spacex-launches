@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'spacex-launches:cache:v1';
+const STORAGE_KEY = 'spacex-launches:cache:v2';
 const SAVE_DELAY_MS = 300;
 
 const isCacheShape = (c) => c && typeof c.entries === 'object' && Array.isArray(c.order);

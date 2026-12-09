@@ -24,9 +24,9 @@ describe('persisted cache', () => {
   });
 
   it('ignores corrupt or foreign data and survives unavailable storage', () => {
-    sessionStorage.setItem('spacex-launches:cache:v1', '{not json');
+    sessionStorage.setItem('spacex-launches:cache:v2', '{not json');
     expect(loadPersistedCache()).toBeUndefined();
-    sessionStorage.setItem('spacex-launches:cache:v1', JSON.stringify({ entries: 5 }));
+    sessionStorage.setItem('spacex-launches:cache:v2', JSON.stringify({ entries: 5 }));
     expect(loadPersistedCache()).toBeUndefined();
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('blocked'); });
     vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => { throw new Error('blocked'); });

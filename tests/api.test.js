@@ -30,6 +30,13 @@ describe('launchUrl', () => {
   it('uses a full timestamp for the launched-before cutoff', () => {
     expect(new URL(launchUrl({ page: 1 })).searchParams.get('net__lte')).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
   });
+  it('always sorts by a fixed order so offset pages stay stable', () => {
+    for (const page of [1, 2, 11]) expect(new URL(launchUrl({ page })).searchParams.get('ordering')).toBe('-net');
+  });
+  it('filters on the server together with paging, so every page is a full page of the chosen rocket', () => {
+    const q = new URL(launchUrl({ rocketId: '161', page: 2 })).searchParams;
+    expect([q.get('rocket__configuration__id'), q.get('limit'), q.get('offset')]).toEqual(['161', '3', '3']);
+  });
   it('adds the rocket configuration filter', () => {
     expect(new URL(launchUrl({ rocketId: '161', page: 1 })).searchParams.get('rocket__configuration__id')).toBe('161');
   });

@@ -1,7 +1,9 @@
 import { createSlice } from '@reduxjs/toolkit';
-import { CACHE_MAX_ENTRIES } from '../config.js';
+import { CACHE_MAX_ENTRIES, LAUNCH_ORDERING } from '../config.js';
 
-export const launchCacheKey = (rocketId, page) => `launches:${rocketId}:${page}`;
+/** Key prefix of every cached launch page for one rocket filter. */
+export const launchKeyPrefix = (rocketId) => `launches:${LAUNCH_ORDERING}:${rocketId}:`;
+export const launchCacheKey = (rocketId, page) => `${launchKeyPrefix(rocketId)}${page}`;
 export const ROCKETS_CACHE_KEY = 'rockets';
 
 /**

@@ -1,5 +1,5 @@
 import { fetchLaunchPage, fetchRockets } from '../api/launchApi.js';
-import { cachePut, selectCacheEntry, launchCacheKey, ROCKETS_CACHE_KEY } from './cacheSlice.js';
+import { cachePut, selectCacheEntry, launchCacheKey, launchKeyPrefix, ROCKETS_CACHE_KEY } from './cacheSlice.js';
 import { pageRequested, pageReceived, pageFailed, rocketChanged, refreshConfirmed, selectLoadedPages } from './launchesSlice.js';
 import { rocketsRequested, rocketsReceived, rocketsFailed } from './rocketsSlice.js';
 
@@ -68,7 +68,7 @@ export const loadPage = (page) => (dispatch, getState, { inflight }) => {
 /** Switches the rocket filter, cancelling requests that belong to the previous filter. */
 export const selectRocket = (rocketId) => (dispatch, _getState, { inflight }) => {
   for (const [key, { controller }] of inflight) {
-    if (key.startsWith('launches:') && !key.startsWith(`launches:${rocketId}:`)) {
+    if (key.startsWith('launches:') && !key.startsWith(launchKeyPrefix(rocketId))) {
       controller.abort();
       inflight.delete(key);
     }

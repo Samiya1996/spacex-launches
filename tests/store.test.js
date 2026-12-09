@@ -1,7 +1,7 @@
 import { createStore } from '../src/store/store.js';
 import { loadPage, loadNextPage, selectRocket } from '../src/store/thunks.js';
 import { selectLaunches, selectHasMore, selectLoadedPages } from '../src/store/launchesSlice.js';
-import { cachePut } from '../src/store/cacheSlice.js';
+import { cachePut, launchCacheKey } from '../src/store/cacheSlice.js';
 import { CACHE_MAX_ENTRIES } from '../src/config.js';
 import { installFetch, rawLaunch, json, deferred } from './helpers.js';
 import { normalizeLaunch } from '../src/api/launchApi.js';
@@ -145,5 +145,11 @@ describe('request registry', () => {
     expect(impl.mock.calls.filter(([u]) => u.includes('/launches/'))).toHaveLength(2); // one per store, not shared
     gate.resolve();
     await pendingA;
+  });
+});
+
+describe('cache keys', () => {
+  it('include the sort order, rocket and page', () => {
+    expect(launchCacheKey('161', 2)).toBe('launches:-net:161:2');
   });
 });
