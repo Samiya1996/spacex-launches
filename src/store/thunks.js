@@ -7,6 +7,7 @@ const serializeError = (e) => ({
   kind: e.kind || 'unknown', // only ApiError carries a kind; anything else is a bug, not a connectivity problem
   message: e.message || 'Something went wrong.',
   retryAfter: e.retryAfter,
+  retryAt: e.retryAfter ? Date.now() + e.retryAfter * 1000 : undefined, // when a rate-limited request may be retried
 });
 
 const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);

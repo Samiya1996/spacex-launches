@@ -44,7 +44,7 @@ const launchesSlice = createSlice({
     pageFailed(state, { payload: { rocketId, page, error, hadCache } }) {
       if (rocketId !== state.rocketId) return;
       if (hadCache) {
-        state.stale = { page }; // keep showing cached rows; just tell the user
+        state.stale = { page, retryAt: error.retryAt }; // keep showing cached rows; just tell the user
         return;
       }
       state.error = { ...error, page };

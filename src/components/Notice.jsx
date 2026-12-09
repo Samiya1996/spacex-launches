@@ -17,8 +17,7 @@ export default function Notice({ tone = 'empty', title, children, action }) {
 
 export function errorCopy(error) {
   if (error?.kind === 'rate-limit') {
-    const mins = error.retryAfter ? Math.max(1, Math.ceil(error.retryAfter / 60)) : null;
-    const wait = mins ? `Try again in about ${mins} min.` : 'Please wait a few minutes and try again.';
+    const wait = error.retryAt ? 'You can try again when the timer ends.' : 'Please wait a few minutes and try again.';
     return { title: 'Rate limit reached', text: `The free launch API allows only a few requests per hour. ${wait}` };
   }
   if (error?.kind === 'timeout') return { title: 'Request timed out', text: error.message };

@@ -13,14 +13,14 @@ npm run build && npm run preview
 - Table of launches: mission, rocket, launch date, details and patch (`image.thumbnail_url`).
 - Rocket filter (drop-down of every SpaceX rocket configuration); the choice is kept in the URL (`?rocket=<id>`).
 - Pages of 3 records: pages 1–10 via a "Load more launches" button, infinite scroll from page 11.
-- `cache-then-network` cache (see `src/store/thunks.js`): cached pages render immediately and are always revalidated; a failed revalidation keeps the cached rows and shows a notice. Requests are de-duplicated and cancelled when the filter changes.
+- `cache-then-network` cache (see `src/store/thunks.js`): cached pages render immediately and are always revalidated; a failed revalidation keeps the cached rows and shows a notice. The cache is also saved to `sessionStorage`, so a reload in the same tab still shows data, even when the API is rate limited. Requests are de-duplicated and cancelled when the filter changes.
 - Loading, empty, error (including API rate limits and offline) states; light and dark themes follow the system.
 
 ## API notes (deviations from the supplied URL)
 - `manufacturer__name=SpaceX` is silently ignored by `/launches/` in v2.3.0 (it returns every launch, e.g. Sputnik), so the app queries `lsp__name=SpaceX`.
 - Only launches up to the moment the page loaded are listed, newest first (`net__lte`, `ordering=-net`).
 - The API's `mission_patches` is not present in normal mode, so the patch column uses the launch's `image.thumbnail_url`, as the brief asks.
-- The unauthenticated API allows roughly 15 requests per hour. The cache keeps this manageable and a friendly error is shown when it is hit.
+- The unauthenticated API allows roughly 15 requests per hour. The cache keeps this manageable and a friendly error with a retry countdown is shown when it is hit. An error boundary keeps a render crash from leaving a blank page.
 
 ## Dev tooling
 `npm run capture -- <dir>` (after `npm run build`) writes the screenshot matrix used for design review, replaying recorded API responses from `tests/fixtures`.

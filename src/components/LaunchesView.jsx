@@ -3,6 +3,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import LaunchTable from './LaunchTable.jsx';
 import LoadMore from './LoadMore.jsx';
 import Notice, { errorCopy } from './Notice.jsx';
+import RetryButton from './RetryButton.jsx';
 import { ALL_ROCKETS } from '../config.js';
 import { selectLaunches } from '../store/launchesSlice.js';
 import { selectRocket, retryFailed } from '../store/thunks.js';
@@ -43,7 +44,7 @@ export default function LaunchesView() {
   if (initial === 'error') {
     const { title, text } = errorCopy(error);
     body = (
-      <Notice tone="error" title={title} action={<button type="button" className="button button--primary" onClick={retry}>Try again</button>}>
+      <Notice tone="error" title={title} action={<RetryButton className="button button--primary" retryAt={error.retryAt} onClick={retry} />}>
         {text}
       </Notice>
     );
@@ -64,7 +65,7 @@ export default function LaunchesView() {
         {stale && (
           <div className="banner">
             <span>{STALE_TEXT}</span>
-            <button type="button" className="link-button" onClick={retry}>Retry</button>
+            <RetryButton className="link-button" retryAt={stale.retryAt} onClick={retry}>Retry</RetryButton>
           </div>
         )}
         <LaunchTable launches={launches} loading={loading} caption={caption} />

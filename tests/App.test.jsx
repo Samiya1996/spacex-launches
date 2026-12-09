@@ -231,10 +231,14 @@ it('ignores a second click while a page is loading (one request per page)', asyn
   expect(launchCalls(calls).filter((u) => u.searchParams.get('offset') === '6')).toHaveLength(0);
 });
 
-it('shows how long to wait when the API reports its throttle window', async () => {
-  installFetch({ fail: () => json({ detail: 'Request was throttled. Expected available in 737 seconds.' }, 429) });
+it('holds the retry button until the API throttle window has passed', async () => {
+  const { impl } = installFetch({ fail: () => json({ detail: 'Request was throttled. Expected available in 737 seconds.' }, 429) });
   renderApp();
-  expect(await screen.findByText(/Try again in about 13 min/)).toBeInTheDocument();
+  const button = await screen.findByRole('button', { name: /Try again in 12:1\d/ });
+  expect(button).toHaveAttribute('aria-disabled', 'true');
+  const before = impl.mock.calls.length;
+  await userEvent.click(button);
+  expect(impl.mock.calls.length).toBe(before); // clicking while it counts down does not hit the API
 });
 
 it('moves focus to a stable element instead of dropping it to <body>', async () => {

@@ -5,6 +5,7 @@ import { loadNextPage, retryFailed } from '../store/thunks.js';
 import { selectHasMore, selectLoadedPages, selectLaunches } from '../store/launchesSlice.js';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll.js';
 import { errorCopy } from './Notice.jsx';
+import RetryButton from './RetryButton.jsx';
 import { launchCount } from '../utils/format.js';
 
 const Spinner = () => <span className="spinner" aria-hidden="true" />;
@@ -52,7 +53,7 @@ export default function LoadMore() {
     content = (
       <>
         <span className="footer__text" role="alert"><strong>{title}.</strong> {text}</span>
-        <button type="button" className="button" onClick={retry}>Try again</button>
+        <RetryButton retryAt={error.retryAt} onClick={retry} />
       </>
     );
   } else if (!hasMore) {
