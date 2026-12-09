@@ -1,0 +1,21 @@
+// All tunables live here so behaviour is easy to review and change.
+export const API_BASE =
+  import.meta.env.VITE_API_BASE || 'https://ll.thespacedevs.com/2.3.0';
+
+/** Records per request ("page"). */
+export const PAGE_SIZE = 3;
+
+/** Pages loaded through the "Load more" button; page 11 onwards uses infinite scroll. */
+export const BUTTON_PAGES = 10;
+
+/** Max cached query results kept in memory (oldest evicted first). */
+export const CACHE_MAX_ENTRIES = 100;
+
+/** Rocket filter value meaning "no filter". */
+export const ALL_ROCKETS = 'all';
+
+/**
+ * Only launches up to today are listed. Fixed per page load so the query string,
+ * and therefore the cache key and offsets, stay stable while the user browses.
+ */
+export const LAUNCHED_BEFORE = new Date().toISOString().slice(0, 10);

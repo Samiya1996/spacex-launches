@@ -1,0 +1,151 @@
+import { render, screen, within, waitFor, act } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Provider } from 'react-redux';
+import App from '../src/App.jsx';
+import { createStore } from '../src/store/store.js';
+import { installFetch, json, rawLaunch } from './helpers.js';
+
+const renderApp = () => render(<Provider store={createStore()}><App /></Provider>);
+// Resolves once `n` body rows (plus the header row) are rendered; skeleton rows are aria-hidden.
+const findRows = async (n = 3) => {
+  await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(n + 1));
+  return screen.getAllByRole('row');
+};
+const launchCalls = (calls) => calls.filter((u) => u.pathname.endsWith('/launches/'));
+
+let observers;
+beforeEach(() => {
+  window.history.replaceState(null, '', '/');
+  observers = [];
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(cb) { this.cb = cb; observers.push(this); }
+    observe() {} disconnect() { this.gone = true; }
+  });
+});
+afterEach(() => vi.unstubAllGlobals());
+const intersect = () => act(() => observers.filter((o) => !o.gone).forEach((o) => o.cb([{ isIntersecting: true }])));
+
+it('shows the first 3 launches with mission, rocket, date, details and patch', async () => {
+  installFetch();
+  renderApp();
+  const rows = await findRows(3);
+  const first = within(rows[1]);
+  expect(first.getByText(rawLaunch(0).mission.name)).toBeInTheDocument();
+  expect(first.getByText('Falcon 9 Block 5')).toBeInTheDocument();
+  expect(first.getByRole('img')).toHaveAttribute('src', expect.stringContaining('thumbnail'));
+  expect(screen.getByText('60 launches')).toBeInTheDocument();
+});
+
+it('offers every SpaceX rocket in the filter and refetches when one is chosen', async () => {
+  const { calls } = installFetch({ byRocket: { 161: [rawLaunch(5, { rocket: { configuration: { id: 161, full_name: 'Falcon Heavy' } } })] } });
+  renderApp();
+  const select = await screen.findByLabelText('Rocket');
+  await waitFor(() => expect(within(select).getAllByRole('option').length).toBe(14)); // All + 13
+  await userEvent.selectOptions(select, '161');
+  expect(await screen.findByText('Falcon Heavy', { selector: 'td' })).toBeInTheDocument();
+  expect(launchCalls(calls).at(-1).searchParams.get('rocket__configuration__id')).toBe('161');
+  expect(window.location.search).toBe('?rocket=161');
+});
+
+it('restores the filter from the URL and falls back when the id is unknown', async () => {
+  window.history.replaceState(null, '', '/?rocket=999999');
+  installFetch();
+  renderApp();
+  await waitFor(() => expect(window.location.search).toBe(''));
+  expect(await screen.findByLabelText('Rocket')).toHaveValue('all');
+});
+
+it('shows an empty state with a way back for a rocket without launches', async () => {
+  installFetch({ byRocket: { 463: [] } });
+  renderApp();
+  const select = await screen.findByLabelText('Rocket');
+  await waitFor(() => expect(within(select).getAllByRole('option').length).toBe(14));
+  await userEvent.selectOptions(select, '463');
+  expect(await screen.findByText(/No launches found for Super Heavy Prototype/)).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Clear filter' }));
+  await findRows(3);
+});
+
+it('shows a rate-limit error and recovers on retry', async () => {
+  let blocked = true;
+  const { impl } = installFetch();
+  const real = impl.getMockImplementation();
+  impl.mockImplementation((url, opts) => (blocked && url.includes('/launches/') ? Promise.resolve(json({}, 429, { 'Retry-After': '600' })) : real(url, opts)));
+  renderApp();
+  expect(await screen.findByText('Rate limit reached')).toBeInTheDocument();
+  blocked = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await findRows(3);
+});
+
+it('still renders launches when the rockets request fails, and lets the user retry it', async () => {
+  let rocketsDown = true;
+  const { impl } = installFetch();
+  const real = impl.getMockImplementation();
+  impl.mockImplementation((url, o) => (rocketsDown && url.includes('launcher_configurations') ? Promise.resolve(json({}, 500)) : real(url, o)));
+  renderApp();
+  await findRows(3);
+  expect(await screen.findByText(/Couldn't load rockets/)).toBeInTheDocument();
+  rocketsDown = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  await waitFor(() => expect(within(screen.getByLabelText('Rocket')).getAllByRole('option').length).toBe(14));
+});
+
+it('loads pages 2-10 via the button, then switches to infinite scroll from page 11', async () => {
+  const { calls } = installFetch({ total: 40 });
+  renderApp();
+  await findRows(3);
+  for (let page = 2; page <= 10; page++) {
+    await userEvent.click(await screen.findByRole('button', { name: 'Load more launches' }));
+    await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(1 + page * 3));
+  }
+  expect(screen.queryByRole('button', { name: 'Load more launches' })).not.toBeInTheDocument();
+  expect(await screen.findByText('Scroll for more')).toBeInTheDocument();
+  await intersect();
+  await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(1 + 33));
+  expect(launchCalls(calls).at(-1).searchParams.get('offset')).toBe('30');
+  await intersect();
+  await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(1 + 36));
+});
+
+it('stops at the end of the list', async () => {
+  installFetch({ total: 4 });
+  renderApp();
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more launches' }));
+  expect(await screen.findByText(/reached the end · 4 launches/)).toBeInTheDocument();
+  expect(screen.getAllByRole('row')).toHaveLength(1 + 4);
+});
+
+it('shows an inline retry when a later page fails and keeps loaded rows', async () => {
+  let fail = true;
+  const { impl } = installFetch();
+  const real = impl.getMockImplementation();
+  impl.mockImplementation((url, o) => (fail && url.includes('offset=3') ? Promise.resolve(json({}, 500)) : real(url, o)));
+  renderApp();
+  await userEvent.click(await screen.findByRole('button', { name: 'Load more launches' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn't load launches/);
+  expect(screen.getAllByRole('row')).toHaveLength(4);
+  fail = false;
+  await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.getAllByRole('row')).toHaveLength(7));
+});
+
+it('handles launches with missing details, image and date', async () => {
+  installFetch({ byRocket: { all: [rawLaunch(0, { mission: null, image: null, net: null, status: null, name: 'Falcon 9 | Mystery' })] } });
+  renderApp();
+  const row = (await findRows(1))[1];
+  expect(within(row).getByText('Mystery')).toBeInTheDocument();
+  expect(within(row).getByText('TBD')).toBeInTheDocument();
+  expect(within(row).getByText('No details available')).toBeInTheDocument();
+  expect(within(row).getByRole('img')).toHaveAccessibleName(/No image/);
+});
+
+it('expands long descriptions', async () => {
+  const long = 'x '.repeat(200);
+  installFetch({ byRocket: { all: [rawLaunch(0, { mission: { ...rawLaunch(0).mission, description: long } })] } });
+  renderApp();
+  const toggle = await screen.findByRole('button', { name: 'Show more' });
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await userEvent.click(toggle);
+  expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
+});
