@@ -18,7 +18,7 @@ npm run build && npm run preview
 
 ## API notes (deviations from the supplied URL)
 - `manufacturer__name=SpaceX` is silently ignored by `/launches/` in v2.3.0 (it returns every launch, e.g. Sputnik), so the app queries `lsp__name=SpaceX`.
-- Only launches up to today are listed, newest first (`net__lte`, `ordering=-net`).
+- Only launches up to the moment the page loaded are listed, newest first (`net__lte`, `ordering=-net`).
 - The API's `mission_patches` is not present in normal mode, so the patch column uses the launch's `image.thumbnail_url`, as the brief asks.
 - The unauthenticated API allows roughly 15 requests per hour. The cache keeps this manageable and a friendly error is shown when it is hit.
 
