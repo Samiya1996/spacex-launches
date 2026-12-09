@@ -26,4 +26,5 @@ export const ALL_ROCKETS = 'all';
 export const REQUEST_TIMEOUT_MS = 15000;
 
 /** Only launches up to this moment are listed (a full timestamp); see snapshot.js for how long it is kept. */
+// Evaluated once at import on purpose: request URLs and cache keys must agree for the life of the page.
 export const LAUNCHED_BEFORE = startSnapshot();

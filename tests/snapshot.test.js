@@ -25,6 +25,12 @@ describe('startSnapshot', () => {
     expect(startSnapshot(storage, T0 + SNAPSHOT_TTL_MS)).toBe('2026-12-09T10:30:00Z');
   });
 
+  it('copes with a browser that throws when sessionStorage is even read', () => {
+    vi.spyOn(globalThis, 'sessionStorage', 'get').mockImplementation(() => { throw new DOMException('The operation is insecure.', 'SecurityError'); });
+    expect(startSnapshot(undefined, T0)).toBe('2026-12-09T10:00:00Z');
+    vi.restoreAllMocks();
+  });
+
   it('copes with corrupt or unavailable storage', () => {
     expect(startSnapshot(fakeStorage('{nope'), T0)).toBe('2026-12-09T10:00:00Z');
     const broken = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };

@@ -1,5 +1,5 @@
 import { createStore } from '../src/store/store.js';
-import { loadPage, loadNextPage, selectRocket } from '../src/store/thunks.js';
+import { loadPage, loadNextPage, selectRocket, loadRockets } from '../src/store/thunks.js';
 import { selectLaunches, selectHasMore, selectLoadedPages } from '../src/store/launchesSlice.js';
 import { cachePut, launchCacheKey } from '../src/store/cacheSlice.js';
 import { CACHE_MAX_ENTRIES } from '../src/config.js';
@@ -146,6 +146,25 @@ describe('request registry', () => {
     expect(impl.mock.calls.filter(([u]) => u.includes('/launches/'))).toHaveLength(2); // one per store, not shared
     gate.resolve();
     await pendingA;
+  });
+});
+
+describe('switching rocket', () => {
+  it('aborts the previous rocket\'s in-flight launches request and leaves the rocket list alone', async () => {
+    const signals = {};
+    vi.stubGlobal('fetch', vi.fn((url, { signal }) => {
+      const u = new URL(url);
+      const name = u.pathname.includes('launcher') ? 'rockets' : (u.searchParams.get('rocket__configuration__id') || 'all');
+      signals[name] = signal;
+      return new Promise(() => {}); // never answers
+    }));
+    const store = createStore();
+    store.dispatch(loadRockets());
+    store.dispatch(selectRocket('all'));
+    store.dispatch(selectRocket('161'));
+    expect(signals.all.aborted).toBe(true);
+    expect(signals.rockets.aborted).toBe(false);
+    expect(signals['161'].aborted).toBe(false);
   });
 });
 

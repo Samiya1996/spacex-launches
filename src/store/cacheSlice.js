@@ -3,6 +3,7 @@ import { CACHE_MAX_ENTRIES, LAUNCH_ORDERING, LAUNCHED_BEFORE } from '../config.j
 
 /** Everything that defines a result set is in the key: sort order, cutoff, rocket and page. */
 export const SNAPSHOT_KEY_PREFIX = `launches:${LAUNCH_ORDERING}:${LAUNCHED_BEFORE}:`;
+export const isLaunchKey = (key) => key.startsWith('launches:');
 export const launchKeyPrefix = (rocketId) => `${SNAPSHOT_KEY_PREFIX}${rocketId}:`;
 export const launchCacheKey = (rocketId, page) => `${launchKeyPrefix(rocketId)}${page}`;
 export const ROCKETS_CACHE_KEY = 'rockets';

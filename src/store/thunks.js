@@ -1,5 +1,5 @@
 import { fetchLaunchPage, fetchRockets } from '../api/launchApi.js';
-import { cachePut, selectCacheEntry, launchCacheKey, launchKeyPrefix, ROCKETS_CACHE_KEY } from './cacheSlice.js';
+import { cachePut, selectCacheEntry, launchCacheKey, launchKeyPrefix, isLaunchKey, ROCKETS_CACHE_KEY } from './cacheSlice.js';
 import { pageRequested, pageReceived, pageFailed, rocketChanged, refreshConfirmed, selectLoadedPages } from './launchesSlice.js';
 import { rocketsRequested, rocketsReceived, rocketsFailed } from './rocketsSlice.js';
 
@@ -22,10 +22,12 @@ const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
  * `inflight` maps cache key -> {controller, promise}: repeat callers share one request, stale ones can be aborted.
  */
 async function cacheThenNetwork({ dispatch, getState, inflight, key, load, onCached, onNetwork, onRequest, onError }) {
-  if (inflight.has(key)) return inflight.get(key).promise;
   const cached = selectCacheEntry(getState(), key);
+  // Always show what we have, even when joining a request that is already running: the list may have been
+  // reset since that request started (e.g. React StrictMode runs the first effect twice).
   if (cached) onCached(cached.data);
   else onRequest();
+  if (inflight.has(key)) return inflight.get(key).promise;
 
   const controller = new AbortController();
   const promise = (async () => {
@@ -68,7 +70,7 @@ export const loadPage = (page) => (dispatch, getState, { inflight }) => {
 /** Switches the rocket filter, cancelling requests that belong to the previous filter. */
 export const selectRocket = (rocketId) => (dispatch, _getState, { inflight }) => {
   for (const [key, { controller }] of inflight) {
-    if (key.startsWith('launches:') && !key.startsWith(launchKeyPrefix(rocketId))) {
+    if (isLaunchKey(key) && !key.startsWith(launchKeyPrefix(rocketId))) {
       controller.abort();
       inflight.delete(key);
     }

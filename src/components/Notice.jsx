@@ -6,10 +6,13 @@ const ICONS = {
 /** Centered message block used for empty and error states. */
 export default function Notice({ tone = 'empty', title, children, action }) {
   return (
-    <div className={`notice notice--${tone}`} role={tone === 'error' ? 'alert' : 'status'}>
-      <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d={ICONS[tone]} fill="currentColor" /></svg>
-      <h2 className="notice__title">{title}</h2>
-      {children && <p className="notice__text">{children}</p>}
+    <div className={`notice notice--${tone}`}>
+      {/* Only the message is a live region: an action that changes (a countdown) must not be re-announced. */}
+      <div className="notice__message" role={tone === 'error' ? 'alert' : 'status'}>
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d={ICONS[tone]} fill="currentColor" /></svg>
+        <h2 className="notice__title">{title}</h2>
+        {children && <p className="notice__text">{children}</p>}
+      </div>
       {action}
     </div>
   );

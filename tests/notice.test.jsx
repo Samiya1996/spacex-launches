@@ -17,3 +17,15 @@ describe('errorCopy', () => {
     spy.mockRestore();
   });
 });
+
+import { render, screen } from '@testing-library/react';
+import Notice from '../src/components/Notice.jsx';
+
+describe('Notice', () => {
+  it('keeps the action outside the alert so a changing action is not re-announced', () => {
+    render(<Notice tone="error" title="Rate limit reached" action={<button type="button">Try again</button>}>Wait.</Notice>);
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent('Rate limit reached');
+    expect(alert).not.toContainElement(screen.getByRole('button'));
+  });
+});

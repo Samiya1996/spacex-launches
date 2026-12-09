@@ -55,10 +55,14 @@ export default function App() {
   const needsRetry = errorKind === 'network' || isStale;
   useEffect(() => {
     if (!needsRetry) return undefined;
-    const retry = () => dispatch(retryFailed());
+    const retry = () => {
+      const { error, stale } = store.getState().launches;
+      if (Date.now() < (error?.retryAt ?? stale?.retryAt ?? 0)) return; // still rate limited: wait for the countdown
+      dispatch(retryFailed());
+    };
     window.addEventListener('online', retry);
     return () => window.removeEventListener('online', retry);
-  }, [needsRetry, dispatch]);
+  }, [needsRetry, dispatch, store]);
 
   return (
     <div className="app">
@@ -74,7 +78,7 @@ export default function App() {
       <main>
         <div className="toolbar">
           <RocketFilter />
-          {total !== null && <p className="count">{launchCount(total)}</p>}
+          {total > 0 && <p className="count">{launchCount(total)}</p>}
         </div>
         <LaunchesView />
       </main>

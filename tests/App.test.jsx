@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import App from '../src/App.jsx';
 import { createStore } from '../src/store/store.js';
+import { selectRocket } from '../src/store/thunks.js';
 import { installFetch, json, rawLaunch } from './helpers.js';
 
 const renderApp = () => render(<Provider store={createStore()}><App /></Provider>);
@@ -212,6 +213,17 @@ it('makes exactly one rockets and one filtered launches request for a deep link,
   expect(window.location.search).toBe('?rocket=161');
 });
 
+it('shows cached rows after a reload under StrictMode when the network data is unchanged', async () => {
+  installFetch({ total: 9 });
+  const first = createStore();
+  await first.dispatch(selectRocket('all'));
+  const cache = first.getState().cache; // what a reload would restore
+  render(<StrictMode><Provider store={createStore({ cache })}><App /></Provider></StrictMode>);
+  await findRows(3);
+  await waitFor(() => expect(screen.queryByText('Loading launches')).not.toBeInTheDocument());
+  expect(screen.getAllByRole('row').filter((r) => r.getAttribute('aria-hidden') === 'true')).toHaveLength(0);
+});
+
 it('ignores a second click while a page is loading (one request per page)', async () => {
   const gate = (await import('./helpers.js')).deferred();
   const { impl, calls } = installFetch({ total: 40 });
@@ -234,7 +246,8 @@ it('ignores a second click while a page is loading (one request per page)', asyn
 it('holds the retry button until the API throttle window has passed', async () => {
   const { impl } = installFetch({ fail: () => json({ detail: 'Request was throttled. Expected available in 737 seconds.' }, 429) });
   renderApp();
-  const button = await screen.findByRole('button', { name: /Try again in 12:1\d/ });
+  const button = await screen.findByRole('button', { name: 'Try again' }); // the name stays constant while it counts down
+  expect(button).toHaveTextContent(/Try again in 12:1\d/);
   expect(button).toHaveAttribute('aria-disabled', 'true');
   const before = impl.mock.calls.length;
   await userEvent.click(button);
