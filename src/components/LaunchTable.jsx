@@ -19,9 +19,9 @@ export default function LaunchTable({ launches, loading, caption }) {
         <caption className="sr-only">{caption}</caption>
         <thead role="rowgroup">
           <tr role="row">
-            <th scope="col" role="columnheader">Mission name</th>
-            <th scope="col" role="columnheader">Rocket name</th>
-            <th scope="col" role="columnheader">Launch date</th>
+            <th scope="col" role="columnheader">Mission Name</th>
+            <th scope="col" role="columnheader">Rocket Name</th>
+            <th scope="col" role="columnheader">Launch Date</th>
             <th scope="col" role="columnheader">Details</th>
             <th scope="col" role="columnheader">Patch</th>
           </tr>
