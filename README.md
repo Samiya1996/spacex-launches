@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/Samiya1996/spacex-launches/actions/workflows/ci.yml/badge.svg)](https://github.com/Samiya1996/spacex-launches/actions/workflows/ci.yml)
 
+**Live demo:** https://samiya1996.github.io/spacex-launches/
+
 React (JavaScript) + Redux Toolkit app that lists SpaceX launches from the public [Launch Library 2](https://ll.thespacedevs.com/docs/) API.
 
 ```bash
