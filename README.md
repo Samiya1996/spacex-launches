@@ -30,3 +30,10 @@ npm run build && npm run preview
 
 ## Dev tooling
 `npm run capture -- <dir>` (after `npm run build`) writes the screenshot matrix used for design review, replaying recorded API responses from `tests/fixtures`.
+
+## What I'd do differently
+- **Data layer:** Redux was the brief's choice, and I hand-built the `cache-then-network` cache to show how it works. In a new project I would use TanStack Query, which gives caching, retries and pagination with far less code.
+- **TypeScript:** I would use it to catch shape mismatches between the API data and the UI. Here I cover this with a null-tolerant `normalizeLaunch` and tests.
+- **Structure:** the code is grouped by layer (`components/`, `store/`, `hooks/`), which is clearest at this size. With more features I would group by feature, such as `features/launches/`. Tests live in `tests/`; I would keep them next to their files if the project grew.
+- **Styles:** one global stylesheet is fine at this size. Past it, I would move to CSS Modules.
+
